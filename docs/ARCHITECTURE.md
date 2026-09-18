@@ -63,10 +63,15 @@ graph TD
 - **Security Boundary**: **Untrusted External Dependency**.
 - **Rule**: Raw LLM output is never trusted or persisted blindly. It must be parsed and verified against strict Zod schemas (`aiDiagnosisResponseSchema`) before reaching domain services or the client.
 
-### 3.6 Isolated Code Execution Sandbox (`lib/execution`)
-- **Role**: Executes arbitrary, student-submitted multi-language code.
-- **Security Boundary**: **Quarantined Microservice**.
-- **Rule**: Code execution is NEVER executed inside the Next.js process. Execution takes place within hardened containerized runners with strict cgroups, memory limits, process limits, and network isolation.
+### 3.6 Isolated Code Execution Sandbox Boundary (`lib/execution`)
+> **Phase 1 Implementation Status**:
+> - **Currently Implemented**: The TypeScript execution interface contract ([`lib/execution/sandbox.ts`](file:///C:/Users/Home/.gemini/antigravity-ide/scratch/codedoctor/lib/execution/sandbox.ts)), architectural boundary definition, and intended resource limit constants ([`config/constants.ts`](file:///C:/Users/Home/.gemini/antigravity-ide/scratch/codedoctor/config/constants.ts)).
+> - **Not Yet Implemented**: The actual remote execution service, container isolation, CPU enforcement, memory enforcement, PID enforcement, and network isolation are NOT implemented in Phase 1. Arbitrary user code is not executed and is not currently sandboxed.
+>
+> **Future Sandbox Requirements (Phase 2+)**:
+> - **Role**: Dedicated remote/sidecar execution microservice to safely run multi-language student code.
+> - **Security Boundary**: **Quarantined Microservice**.
+> - **Rule**: Student code will **NEVER** execute inside the Next.js application process. In future phases, execution will be offloaded to hardened, containerized sandboxes with cgroups, memory limits, process limits, and network isolation.
 
 ---
 

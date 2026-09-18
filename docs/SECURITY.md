@@ -44,15 +44,20 @@ Security in CodeDoctor is founded on **defense-in-depth**, **least privilege**, 
 - AI payloads must be validated against `aiDiagnosisResponseSchema` before persistence or transmission to clients.
 - Prompts are constructed via rigid server-side templates with code inputs escaped and framed to mitigate prompt injection.
 
-### 2.5 Code Execution Sandbox Boundary (Quarantined)
-- Student-submitted code is **NEVER** executed in the Node.js/Next.js runtime.
-- Executed on a separate microservice using isolated container instances with:
-  - Non-root user execution
-  - Read-only root filesystem with ephemeral tmpfs mount
-  - Zero network access (egress disabled)
-  - Hard CPU time caps (e.g. 5,000ms max)
-  - Memory ceilings (e.g. 256MB max)
-  - Process limits (`pids.max` = 32) to neutralize fork bombs
+### 2.5 Code Execution Sandbox Boundary (Future Phase Architecture)
+> **Phase 1 Implementation Status**:
+> - **Currently Implemented**: The execution TypeScript interface/contract ([`lib/execution/sandbox.ts`](file:///C:/Users/Home/.gemini/antigravity-ide/scratch/codedoctor/lib/execution/sandbox.ts)), the architectural security boundary, and intended resource limit constants ([`config/constants.ts`](file:///C:/Users/Home/.gemini/antigravity-ide/scratch/codedoctor/config/constants.ts)).
+> - **Not Yet Implemented**: The actual remote execution microservice, container isolation, CPU enforcement, memory enforcement, PID enforcement, and network isolation are NOT implemented in Phase 1. CodeDoctor does not currently execute or sandbox arbitrary user code.
+>
+> **Future Sandbox Security Blueprint (Phase 2+)**:
+> - Student-submitted code will **NEVER** be executed in the Node.js/Next.js runtime.
+> - Execution will be offloaded to a separate, quarantined microservice running isolated Linux containers with:
+>   - Non-root user execution
+>   - Read-only root filesystem with ephemeral tmpfs mount
+>   - Zero network access (egress disabled)
+>   - Hard CPU time caps (e.g. 5,000ms max via cgroups)
+>   - Memory ceilings (e.g. 256MB max)
+>   - Process limits (`pids.max` = 32) to neutralize fork bombs
 
 ---
 
@@ -89,7 +94,8 @@ CodeDoctor explicitly models and mitigates the following 12 threat vectors:
 
 ### 4. Malicious Code Execution (Host Compromise)
 - **Threat**: Student submits malicious code attempting to read host files or run shell exploits.
-- **Mitigation**: Execution is strictly offloaded to sandboxed, ephemeral containers with read-only root filesystems and non-root users.
+- **Phase 1 Status**: Code execution is not implemented.
+- **Future Mitigation (Phase 2+)**: Execution will be strictly offloaded to dedicated, ephemeral container sandboxes with read-only root filesystems and non-root users. Arbitrary user code is never executed inside the Next.js process.
 
 ### 5. Infinite Loops & CPU Starvation
 - **Threat**: Code containing `while(true){}` blocks CPU cores.
