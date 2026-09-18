@@ -1,0 +1,108 @@
+# CodeDoctor — System Architecture & Engineering Blueprint
+
+## 1. Product Vision & Core Mission
+
+CodeDoctor is an AI-powered debugging and computer-science learning platform founded on the philosophy:
+
+> **"An AI that doesn't just fix your code. It diagnoses why you're stuck and teaches you how to fix it yourself."**
+
+The platform bifurcates into two distinct operational modalities:
+- **CodeDoctor Toggle OFF (Standard IDE Mode)**: High-performance online compiler experience. The student writes code, inputs data, compiles/runs, and receives raw stdout, stderr, and compiler diagnostic output.
+- **CodeDoctor Toggle ON (AI Diagnostician & Tutor Mode)**: Pedagogical analysis engine activating root-cause diagnosis, progressive Socratic hints (Levels 1–5), Code Health Reports, Misconception Detection, and Student Knowledge Model mastery tracking.
+
+---
+
+## 2. Multi-Tier System Topology
+
+CodeDoctor is designed with strict layer decoupling, isolating presentation, domain logic, data persistence, AI generation, and code execution.
+
+```mermaid
+graph TD
+    Browser[Browser / Client UI] -->|HTTPS / Next.js Actions / API| Server[Next.js Application Server]
+    
+    subgraph Server Boundaries
+        Server --> AuthContext[Server-Side Auth Context & Session]
+        AuthContext --> PolicyEngine[Authorization Policy Engine]
+        PolicyEngine --> DomainServices[Application & Domain Services]
+        DomainServices --> Repositories[Repository Layer / Data Access]
+    end
+
+    Repositories -->|PostgreSQL Wire / RLS| Supabase[(PostgreSQL / Supabase)]
+    DomainServices -->|Untrusted Schema Validation| AIService[AI Diagnostic Service]
+    DomainServices -->|Isolated HTTP / gRPC| SandboxRunner[Isolated Sandbox Execution Worker]
+
+    subgraph Untrusted Boundaries
+        AIService
+        SandboxRunner
+    end
+```
+
+---
+
+## 3. Layer Responsibilities & Architectural Invariants
+
+### 3.1 Browser / Client Layer (Presentation)
+- **Role**: Renders UI components, captures user input, provides Monaco/code editing, and manages optimistic UI transitions.
+- **Security Posture**: **Untrusted**.
+- **Rule**: Client-side inputs, parameters, or declared user IDs must never be trusted. Authorization decisions must never be evaluated in browser state.
+
+### 3.2 Application Server Layer (Next.js App Router / Server Actions / Route Handlers)
+- **Role**: Verifies incoming authentication tokens/cookies, establishes `AuthenticatedContext`, validates request payloads using runtime schemas (Zod), evaluates business rules, and formats sanitized error responses.
+- **Separation**: React components never interact directly with database clients. All mutations pass through domain services.
+
+### 3.3 Domain Services & Policy Layer (`server/services`, `server/policies`)
+- **Role**: Encapsulates core business logic, mastery state transitions, progressive hint unlocking, and access authorization checks (`AuthorizationPolicy`).
+- **Data Isolation**: Ensures that entity creation automatically binds the authenticated session's `userId`, completely discarding any client-provided user identifier to prevent Insecure Direct Object References (IDOR).
+
+### 3.4 Repository Layer (`server/repositories`)
+- **Role**: Abstract interface defining data access patterns (`IUserRepository`, `ISubmissionRepository`, `IDiagnosisRepository`, `IMasteryRepository`).
+- **Query Isolation**: Every database query retrieving or mutating user-owned data must include an explicit user filter (`WHERE user_id = :authenticatedUserId`) in addition to database-level Row Level Security (RLS).
+
+### 3.5 External AI Diagnostic Service (`lib/ai`)
+- **Role**: Large Language Model diagnostic engine (e.g. Gemini 2.5 Flash).
+- **Security Boundary**: **Untrusted External Dependency**.
+- **Rule**: Raw LLM output is never trusted or persisted blindly. It must be parsed and verified against strict Zod schemas (`aiDiagnosisResponseSchema`) before reaching domain services or the client.
+
+### 3.6 Isolated Code Execution Sandbox (`lib/execution`)
+- **Role**: Executes arbitrary, student-submitted multi-language code.
+- **Security Boundary**: **Quarantined Microservice**.
+- **Rule**: Code execution is NEVER executed inside the Next.js process. Execution takes place within hardened containerized runners with strict cgroups, memory limits, process limits, and network isolation.
+
+---
+
+## 4. Forbidden Architectural Anti-Patterns
+
+The following patterns are strictly forbidden across the CodeDoctor codebase:
+
+```
+❌ FORBIDDEN: Direct React Component to Database Access
+   React Component  ───►  Database / SQL Query
+
+✅ REQUIRED: Multi-Tier Authorization Pipeline
+   React Component  ───►  API / Server Action  ───►  Auth Verification  ───►  Policy  ───►  Service  ───►  Repository  ───►  Database
+```
+
+```
+❌ FORBIDDEN: Trusting Client-Provided Identity
+   POST /api/submissions  { userId: "victim_user_id", code: "..." }
+   ───► Database queries with "victim_user_id"
+
+✅ REQUIRED: Identity Derivation from Verified Session
+   POST /api/submissions  { code: "..." }  (Bearer / Cookie)
+   ───► Server verifies session token
+   ───► Server extracts context.userId
+   ───► Repository saves with verified context.userId
+```
+
+---
+
+## 5. Technology Stack Summary
+
+| Layer | Selected Technology | Rationale |
+|---|---|---|
+| **Framework** | Next.js (App Router, React 19) | Modern full-stack React framework with server-side isolation |
+| **Language** | TypeScript (Strict Mode) | Compile-time safety and domain modeling |
+| **Styling** | Tailwind CSS | Utility-first, performant modern styling system |
+| **Runtime Validation** | Zod | Runtime type safety and untrusted input defense |
+| **Database** | PostgreSQL / Supabase | Relational integrity and native Row Level Security (RLS) |
+| **Test Runner** | Vitest | ESM-native, fast, TypeScript-first test execution |
