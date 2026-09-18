@@ -40,8 +40,12 @@ export interface AuthSession {
 export interface AuthenticatedContext {
   /** Verified user identifier extracted from validated server-side session */
   userId: string;
+  /** Primary contact email (if authenticated via email/Google) */
+  email?: string | null;
   /** Verified user role */
   role: UserRole;
   /** Auth provider used */
   provider: AuthProvider;
+  /** Display name if available from session */
+  displayName?: string | null;
 }

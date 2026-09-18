@@ -69,3 +69,26 @@ codedoctor/
 ├── tests/          # Unit, integration, API, and security test suites
 └── types/          # TypeScript domain models and interface contracts
 ```
+
+---
+
+## 4. Supabase Auth Configuration Guide
+
+### 4.1 Required Environment Variables
+Configure the following in `.env.local` for local development:
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+SUPABASE_SERVICE_ROLE_KEY=your-supabase-service-role-key # Server-only
+```
+
+### 4.2 Auth Provider Configuration in Supabase Dashboard
+1. **Google OAuth**:
+   - Enable Google provider under **Authentication -> Providers -> Google**.
+   - Set Redirect URI in Google Cloud Console to: `https://<your-project>.supabase.co/auth/v1/callback`.
+2. **Email Magic Link**:
+   - Enable Email provider under **Authentication -> Providers -> Email**.
+   - Enable "Confirm email" or "Enable Email OTP".
+   - Add `http://localhost:3000/auth/callback` to **URL Configuration -> Redirect URLs**.
+3. **Phone (SMS OTP)**:
+   - Enable Phone provider under **Authentication -> Providers -> Phone** using Twilio or MessageBird.

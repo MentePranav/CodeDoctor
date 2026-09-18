@@ -111,3 +111,61 @@ The following patterns are strictly forbidden across the CodeDoctor codebase:
 | **Runtime Validation** | Zod | Runtime type safety and untrusted input defense |
 | **Database** | PostgreSQL / Supabase | Relational integrity and native Row Level Security (RLS) |
 | **Test Runner** | Vitest | ESM-native, fast, TypeScript-first test execution |
+| **Authentication** | Supabase Auth (`@supabase/ssr`) | Cryptographically verified cookie sessions & multi-provider auth |
+
+---
+
+## 6. Authentication & Secure User Identity Architecture
+
+CodeDoctor implements official Supabase Auth SSR for cookie-based session management in Next.js App Router:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Student as Student Browser
+    participant Middleware as Next.js Middleware
+    participant Server as Next.js Server / Action
+    participant Supabase as Supabase Auth Engine
+
+    Student->>Supabase: 1. Initiate Login (Google / Email Magic Link / Phone OTP)
+    Supabase-->>Student: 2. Issues Auth Callback / Verification Token
+    Student->>Server: 3. Hits /auth/callback (Exchanges Code for Session)
+    Server-->>Student: 4. Sets HttpOnly, Secure Session Cookies
+    Student->>Middleware: 5. Navigates to Protected Route (/dashboard, /doctor, etc.)
+    Middleware->>Supabase: 6. Refreshes Session & Validates User via getUser()
+    alt Valid Session
+        Middleware-->>Student: 7a. Allows Navigation to Protected Route
+        Student->>Server: 8. Requests Protected API / Service
+        Server->>Supabase: 9. getAuthenticatedContext() calls supabase.auth.getUser()
+        Server->>Server: 10. Enforces AuthorizationPolicy & Binds context.userId
+    else Unauthenticated
+        Middleware-->>Student: 7b. Redirects to /login?redirectTo=<safe_path>
+    end
+```
+
+### 6.1 Supabase Client Separation
+1. **Browser Client (`lib/auth/supabase-browser.ts`)**:
+   - Initialized via `createBrowserClient` using public credentials (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
+   - Used exclusively in React Client Components to initiate OAuth or request OTP tokens.
+2. **Server Client (`lib/auth/supabase-server.ts`)**:
+   - Initialized via `createServerClient` reading/writing cookies asynchronously via `next/headers`.
+   - Used in Server Components, Server Actions, and Route Handlers.
+3. **Middleware Client (`lib/auth/supabase-middleware.ts`)**:
+   - Initialized via `createServerClient` mutating request/response headers in `middleware.ts`.
+   - Ensures sessions are refreshed and prevents unauthenticated access to protected routes.
+
+### 6.2 Canonical User Identity Model
+The Supabase Auth `user.id` is the canonical primary identity across the entire system. Domain models (submissions, diagnoses, hints, topic mastery) always link foreign keys directly to this verified ID:
+
+```
+Supabase Auth User (auth.users.id)
+       │
+       │ verified userId
+       ▼
+Application Domain Boundaries
+       ├── Submissions (user_id)
+       ├── Diagnoses (user_id)
+       ├── Hints (user_id)
+       ├── Topic Mastery (user_id, concept_id)
+       └── Learning Paths & Progress
+```

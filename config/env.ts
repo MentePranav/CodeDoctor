@@ -9,9 +9,10 @@ export const envSchema = z.object({
   APP_URL: z.string().url().default("http://localhost:3000"),
   NEXT_PUBLIC_APP_NAME: z.string().default("CodeDoctor"),
 
-  // Optional/placeholder configs for future phases
+  // Database & Supabase Configuration
   DATABASE_URL: z.string().optional(),
   SUPABASE_URL: z.string().url().optional(),
+  NEXT_PUBLIC_SUPABASE_URL: z.string().url().optional(),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
   AI_API_KEY: z.string().optional(),

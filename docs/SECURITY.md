@@ -136,3 +136,27 @@ CodeDoctor explicitly models and mitigates the following 12 threat vectors:
 - **No Passwords/Tokens**: Auth credentials, JWTs, and API keys must never be logged.
 - **No PII Leaks**: Detailed student names/emails must not appear in raw application stdout logs.
 - **Sanitized Errors**: Internal stack traces and DB error details are logged server-side only and never sent to the client.
+
+---
+
+## 6. Authentication & Session Security (Phase 2 Baseline)
+
+### 6.1 Session Storage & Cookie Security
+- All session management is delegated to **Supabase Auth** with `@supabase/ssr`.
+- Sessions are stored exclusively in HTTP-only, secure, SameSite cookies.
+- Authentication tokens are **NEVER** stored in browser `localStorage`, `sessionStorage`, global window variables, or custom application database tables.
+
+### 6.2 Trustworthy Server-Side Identity Derivation
+- Server-side endpoints determine user identity using `supabase.auth.getUser()`, which validates the session cryptographically with the Supabase Auth server.
+- The `userId` is strictly extracted from `getAuthenticatedContext()`.
+- Client-provided identifiers in request bodies, query strings, headers, or parameters are **completely discarded** by `AuthorizationPolicy.enforceCreationOwner`.
+
+### 6.3 Open-Redirect Prevention
+- All authentication callbacks (`/auth/callback`), login redirects, and middleware routing pass through `getSafeRedirectUrl()`.
+- External URLs (e.g. `https://attacker.com`), protocol-relative URLs (`//attacker.com`), and javascript URIs are rejected, defaulting safely to `/dashboard`.
+
+### 6.4 Secure Server-Side Logout
+- Logout via `/auth/logout` or `signOutClient()` invokes Supabase's server-side session invalidation and clears session cookies, immediately revoking access to protected routes and endpoints.
+
+### 6.5 Token Secrecy Guarantee
+- Access tokens, refresh tokens, provider OAuth credentials, and `SUPABASE_SERVICE_ROLE_KEY` are never returned in public JSON payloads (such as `/api/auth/me` or `/api/health`) or included in application log traces.
