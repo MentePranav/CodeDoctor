@@ -342,6 +342,67 @@ graph TD
 2. **Deterministic Idempotency**: Re-requesting an already unlocked hint level returns the existing record from the database without invoking external AI inference.
 3. **Strict Composite Ownership**: Every hint query and mutation asserts `auth.uid() = user_id` and enforces composite database foreign keys `(diagnosis_id, user_id)`.
 
+---
+
+## 11. Code Health Report Architecture (Phase 7)
+
+The Code Health Report evaluates student submissions across 5 distinct dimensions of software quality without using arbitrary, ungrounded numerical scores.
+
+```mermaid
+graph TD
+    Client[CodeDoctor IDE / Client UI] -->|POST /api/code-health { submissionId }| API[Code Health API Handler]
+    API -->|Verify Session & AuthContext| Auth[getAuthenticatedContext]
+    API -->|Validate UUID| Schema[codeHealthRequestSchema]
+    API -->|Dispatch authContext & submissionId| Service[CodeHealthService]
+
+    subgraph Service Synthesis & Deterministic Fact Engine
+        Service -->|Load Submission for userId| SubRepo[SubmissionRepository]
+        SubRepo -->|Verify Owner Invariant| Policy[AuthorizationPolicy]
+        Service -->|Extract Observable Facts| FactEngine[Observable Facts Engine\n- Compiler Diagnostics / Warnings\n- Exit Codes & Status\n- Static Pattern Checks]
+        Service -->|Build Sanitized Input| PromptEngine[Prompt & Delimiter Engine]
+    end
+
+    subgraph Untrusted AI Inference Boundary
+        PromptEngine -->|Quarantined Code + Telemetry| Provider[ICodeHealthProvider]
+        Provider -.->|Active Provider| Gemini[GeminiHealthProvider / Google Gemini API]
+        Provider -.->|Dev / Test Mode| Mock[MockHealthProvider / Deterministic Mock]
+        Provider -->|Raw AI JSON Output| AIQuarantine[aiCodeHealthResponseSchema\n(Strict Zod Quarantine)]
+    end
+
+    subgraph Hybrid Synthesis & Overall Status Calculation
+        AIQuarantine -->|Validated Inferences| Synthesizer[Deterministic Health Synthesizer]
+        FactEngine -->|Observable Facts| Synthesizer
+        Synthesizer -->|Apply Dimension Rules & Disclaimers| ReportDTO[CodeHealthReport DTO]
+    end
+
+    ReportDTO -->|Sanitized JSON Response| API
+    API -->|Deliver Report| Client
+```
+
+### 11.1 The Five Health Dimensions
+1. **Syntax & Compilation (`syntax`)**: Analyzes compiler errors, parser failures, missing tokens, and language grammar rules.
+2. **Logic & Execution Behavior (`logic`)**: Evaluates algorithmic correctness, runtime exit codes, loop termination, control flow, and edge conditions.
+3. **Memory Safety & Bounds (`memory_safety`)**: Evaluates pointer usage, buffer bounds, uninitialized variables, format string safety, and resource leaks (with explicit non-proof disclaimers for C/C++).
+4. **Code Readability & Style (`readability`)**: Evaluates variable naming, code structure, modularity, comments, formatting, and idiom adherence.
+5. **Algorithm Efficiency & Resource Usage (`efficiency`)**: Evaluates computational complexity ($O(N)$ vs $O(N^2)$), unnecessary allocations, redundant passes, and execution time/memory footprints.
+
+### 11.2 The "No Arbitrary Scores" Principle
+Traditional automated graders often invent arbitrary scores (e.g. `73/100`) that mislead students and lack reproducible mathematical justification. CodeDoctor strictly adopts an **evidence-based dimensional status model**:
+- `HEALTHY`: No defects or significant warnings observed across observable facts or AI analysis.
+- `WARNING`: Minor issues, anti-patterns, style defects, or suboptimal efficiency observed.
+- `ERROR`: Active compiler errors, runtime crashes, memory violations, or fatal logic defects observed.
+- `UNKNOWN`: Insufficient evidence or un-evaluated state.
+
+### 11.3 Deterministic Fact & AI Inference Synthesis Rules
+1. **Observable Facts Overrule Inferences**: If the compiler emitted an error, the `syntax` dimension is deterministically set to `ERROR`, regardless of model inferences.
+2. **Explicit Evidence Provenance**: Every piece of evidence explicitly tags its origin (`compiler_error`, `compiler_warning`, `exit_code`, `execution_status`, `static_check`, or `ai_inference`).
+3. **Overall Status Determinism**:
+   - If any dimension is `ERROR` $\rightarrow$ Overall status is `ERROR`.
+   - Else if any dimension is `WARNING` $\rightarrow$ Overall status is `WARNING`.
+   - Else if all evaluated dimensions are `HEALTHY` $\rightarrow$ Overall status is `HEALTHY`.
+   - Else $\rightarrow$ `UNKNOWN`.
+4. **Honest Limitations & Disclaimers**: Every dimension includes explicit scope disclaimers (e.g., passing static checks on a single test case does not mathematically prove memory safety or universal algorithmic correctness).
+
 
 
 

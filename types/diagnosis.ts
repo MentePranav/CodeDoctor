@@ -21,13 +21,8 @@ export type BugCategory =
 
 export type DiagnosisSeverity = "critical" | "warning" | "pedagogical_nudge" | "optimization";
 
-export interface CodeHealthReport {
-  readabilityScore: number; // 0 - 100
-  maintainabilityScore: number; // 0 - 100
-  detectedAntiPatterns: string[];
-  strengths: string[];
-  improvementAreas: string[];
-}
+import type { CodeHealthReport } from "./health";
+export type { CodeHealthReport } from "./health";
 
 export interface MisconceptionDetails {
   detected: boolean;

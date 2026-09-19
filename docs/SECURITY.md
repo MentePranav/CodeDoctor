@@ -319,4 +319,41 @@ Progressive hint disclosure is strictly enforced by server-side domain logic in 
 ### 10.5 Zero Execution of Generated Solutions
 Solution code returned by the AI provider is treated **strictly as passive textual data**. It is never executed, evaluated (`eval`), or spawned as a process on the application host.
 
+---
+
+## 11. Code Health Security & Evidence Provenance (Phase 7 Baseline)
+
+### 11.1 Multi-Tenant Ownership & Resource Boundary
+- Requesting a Code Health Report requires providing a `submissionId`.
+- The server extracts `userId` strictly from `getAuthenticatedContext()`.
+- `CodeHealthService` loads the submission through `SubmissionRepository` with scoped user filtering and calls `AuthorizationPolicy.assertResourceOwnership(submission, authContext.userId)`.
+- If the submission belongs to a different user, access is immediately blocked with `404 NOT_FOUND` or `403 FORBIDDEN`.
+
+### 11.2 Prompt-Injection Mitigation & Quarantined Delimiters
+- Student source code analyzed for dimensional health is isolated between boundary delimiters:
+  ```text
+  --- BEGIN UNTRUSTED STUDENT SOURCE CODE ---
+  <source_code>
+  --- END UNTRUSTED STUDENT SOURCE CODE ---
+  ```
+- The system instructions instruct the AI model to treat all text within the delimiters as inert programming source code.
+
+### 11.3 Untrusted AI Inference Schema Quarantine
+- The AI health provider's raw output is treated as unverified data and must pass `aiCodeHealthResponseSchema` parsing before being processed.
+- The schema validates dimension statuses, summary lengths, evidence items, and recommendations.
+
+### 11.4 Evidence Provenance Integrity
+- To prevent hallucinated AI claims from being presented as deterministic facts, each evidence item carries an explicit `source` tag:
+  - `compiler_error`: Grounded directly in compiler diagnostic output.
+  - `compiler_warning`: Grounded directly in compiler warning output.
+  - `exit_code`: Grounded directly in process exit signal/code.
+  - `execution_status`: Grounded directly in execution runner status.
+  - `static_check`: Derived from server-side deterministic pattern analysis.
+  - `ai_inference`: Derived from Large Language Model reasoning.
+- Observable execution facts always override model inferences in status determination.
+
+### 11.5 Prohibition of Arbitrary Scores & Hallucinated Metrics
+- Numerical grades (e.g. `82/100`) are strictly prohibited in the CodeDoctor health schema.
+- Health reports only report qualitative statuses (`HEALTHY`, `WARNING`, `ERROR`, `UNKNOWN`) accompanied by concrete evidence and transparent limitations.
+
 

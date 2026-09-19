@@ -3,23 +3,43 @@
 import React, { useState, useCallback } from "react";
 import type { SupportedLanguage } from "@/types/submission";
 import type { Diagnosis } from "@/types/diagnosis";
+import type { CodeHealthReport } from "@/types/health";
 import { getLanguageDefinition } from "@/config/languages";
 import { LanguageSelector } from "./LanguageSelector";
 import { CodeDoctorToggle } from "./CodeDoctorToggle";
 import { CodeEditor } from "./CodeEditor";
 import { IOConsole, type ExecutionResultUI } from "./IOConsole";
-import { DiagnosisCard, HintContainer } from "@/components/doctor";
-import { Play, Loader2, AlertTriangle, Stethoscope, Sparkles } from "lucide-react";
+import {
+  DiagnosisCard,
+  HintContainer,
+  CodeHealthCard,
+} from "@/components/doctor";
+import {
+  Play,
+  Loader2,
+  AlertTriangle,
+  Stethoscope,
+  Activity,
+  Sparkles,
+} from "lucide-react";
 
 export const IDEContainer: React.FC = () => {
   const [language, setLanguage] = useState<SupportedLanguage>("c");
-  const [sourceCode, setSourceCode] = useState<string>(getLanguageDefinition("c").defaultTemplate);
+  const [sourceCode, setSourceCode] = useState<string>(
+    getLanguageDefinition("c").defaultTemplate
+  );
   const [stdin, setStdin] = useState<string>("");
   const [codeDoctorEnabled, setCodeDoctorEnabled] = useState<boolean>(false);
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [isDiagnosing, setIsDiagnosing] = useState<boolean>(false);
+  const [isCheckingHealth, setIsCheckingHealth] = useState<boolean>(false);
   const [lastSubmissionId, setLastSubmissionId] = useState<string | null>(null);
   const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
+  const [codeHealthReport, setCodeHealthReport] =
+    useState<CodeHealthReport | null>(null);
+  const [activeDoctorTab, setActiveDoctorTab] = useState<"diagnosis" | "health">(
+    "diagnosis"
+  );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [executionResult, setExecutionResult] = useState<ExecutionResultUI>({
@@ -38,6 +58,7 @@ export const IDEContainer: React.FC = () => {
     setSourceCode(def.defaultTemplate);
     setLastSubmissionId(null);
     setDiagnosis(null);
+    setCodeHealthReport(null);
     setExecutionResult({
       status: "idle",
       stdout: "",
@@ -55,6 +76,7 @@ export const IDEContainer: React.FC = () => {
     setSourceCode(def.defaultTemplate);
     setLastSubmissionId(null);
     setDiagnosis(null);
+    setCodeHealthReport(null);
   };
 
   // Execute Code
@@ -80,15 +102,20 @@ export const IDEContainer: React.FC = () => {
 
       if (!response.ok || !data.success) {
         if (response.status === 401) {
-          setErrorMessage("You must be logged in to execute code. Please sign in to continue.");
+          setErrorMessage(
+            "You must be logged in to execute code. Please sign in to continue."
+          );
         } else {
-          setErrorMessage(data.error?.message || data.error || "An error occurred during execution.");
+          setErrorMessage(
+            data.error?.message || data.error || "An error occurred during execution."
+          );
         }
 
         setExecutionResult({
           status: "system_error",
           stdout: "",
-          stderr: data.error?.message || data.error || "Failed to execute code.",
+          stderr:
+            data.error?.message || data.error || "Failed to execute code.",
           exitCode: 1,
           durationMs: null,
           memoryKb: null,
@@ -108,10 +135,12 @@ export const IDEContainer: React.FC = () => {
         memoryKb: res.memoryUsageKb,
       });
 
-      // If CodeDoctor is enabled, automatically trigger diagnosis or make it available
+      // Reset diagnosis and code health on fresh execution
       setDiagnosis(null);
+      setCodeHealthReport(null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Network error occurred.";
+      const msg =
+        err instanceof Error ? err.message : "Network error occurred.";
       setErrorMessage(msg);
       setExecutionResult({
         status: "system_error",
@@ -146,63 +175,135 @@ export const IDEContainer: React.FC = () => {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        setErrorMessage(data.error?.message || data.error || "Failed to generate diagnosis.");
+        setErrorMessage(
+          data.error?.message || data.error || "Failed to generate diagnosis."
+        );
         return;
       }
 
       setDiagnosis(data.data);
+      setActiveDoctorTab("diagnosis");
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Network error generating diagnosis.");
+      setErrorMessage(
+        err instanceof Error ? err.message : "Network error generating diagnosis."
+      );
     } finally {
       setIsDiagnosing(false);
     }
   }, [lastSubmissionId, isDiagnosing]);
 
+  // Request Code Health Report
+  const handleGetCodeHealth = useCallback(async () => {
+    if (!lastSubmissionId || isCheckingHealth) return;
+    setIsCheckingHealth(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await fetch("/api/code-health", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          submissionId: lastSubmissionId,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        setErrorMessage(
+          data.error?.message ||
+            data.error ||
+            "Failed to generate Code Health Report."
+        );
+        return;
+      }
+
+      setCodeHealthReport(data.data);
+      setActiveDoctorTab("health");
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Network error generating Code Health Report."
+      );
+    } finally {
+      setIsCheckingHealth(false);
+    }
+  }, [lastSubmissionId, isCheckingHealth]);
+
+  const isBusy = isRunning || isDiagnosing || isCheckingHealth;
+
   return (
     <div className="flex flex-col w-full gap-4 max-w-6xl mx-auto">
-      {/* Top Toolbar: Language Selector, CodeDoctor Toggle, Run Action */}
+      {/* Top Toolbar: Language Selector, CodeDoctor Toggle, Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-slate-900/90 border border-slate-800 rounded-2xl shadow-xl backdrop-blur">
         <div className="flex flex-wrap items-center gap-4">
           <LanguageSelector
             selectedLanguage={language}
             onSelectLanguage={handleSelectLanguage}
-            disabled={isRunning || isDiagnosing}
+            disabled={isBusy}
           />
           <div className="hidden sm:block h-6 w-px bg-slate-800" />
           <CodeDoctorToggle
             enabled={codeDoctorEnabled}
             onToggle={setCodeDoctorEnabled}
-            disabled={isRunning || isDiagnosing}
+            disabled={isBusy}
           />
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {codeDoctorEnabled && lastSubmissionId && (
-            <button
-              type="button"
-              onClick={handleDiagnose}
-              disabled={isDiagnosing || isRunning}
-              aria-label="Diagnose code with AI"
-              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white font-bold text-xs sm:text-sm rounded-xl shadow-lg shadow-cyan-950/40 transition transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none cursor-pointer"
-            >
-              {isDiagnosing ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Diagnosing...</span>
-                </>
-              ) : (
-                <>
-                  <Stethoscope className="w-4 h-4" />
-                  <span>Diagnose with CodeDoctor</span>
-                </>
-              )}
-            </button>
+            <>
+              {/* Code Health Report Button */}
+              <button
+                type="button"
+                onClick={handleGetCodeHealth}
+                disabled={isBusy}
+                aria-label="Generate code health report"
+                className="flex items-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 hover:text-cyan-200 font-bold text-xs sm:text-sm rounded-xl shadow-lg transition transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none cursor-pointer"
+              >
+                {isCheckingHealth ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-cyan-400" />
+                    <span>Analyzing Health...</span>
+                  </>
+                ) : (
+                  <>
+                    <Activity className="w-4 h-4 text-cyan-400" />
+                    <span>Code Health Report</span>
+                  </>
+                )}
+              </button>
+
+              {/* Diagnose Button */}
+              <button
+                type="button"
+                onClick={handleDiagnose}
+                disabled={isBusy}
+                aria-label="Diagnose code with AI"
+                className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white font-bold text-xs sm:text-sm rounded-xl shadow-lg shadow-cyan-950/40 transition transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none cursor-pointer"
+              >
+                {isDiagnosing ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Diagnosing...</span>
+                  </>
+                ) : (
+                  <>
+                    <Stethoscope className="w-4 h-4" />
+                    <span>Diagnose with CodeDoctor</span>
+                  </>
+                )}
+              </button>
+            </>
           )}
 
           <button
             type="button"
             onClick={handleRunCode}
-            disabled={isRunning || isDiagnosing || !sourceCode.trim()}
+            disabled={isBusy || !sourceCode.trim()}
             aria-label="Run program"
             className="flex items-center gap-2 px-5 py-2 bg-gradient-to-r from-cyan-500 to-sky-500 hover:from-cyan-400 hover:to-sky-400 text-slate-950 font-bold text-sm rounded-xl shadow-lg shadow-cyan-500/20 transition transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none cursor-pointer"
           >
@@ -229,23 +330,66 @@ export const IDEContainer: React.FC = () => {
         </div>
       )}
 
-      {/* CodeDoctor AI Notice Banner when toggle is ON */}
-      {codeDoctorEnabled && !diagnosis && (
+      {/* CodeDoctor AI Notice Banner when toggle is ON and nothing generated yet */}
+      {codeDoctorEnabled && !diagnosis && !codeHealthReport && (
         <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-cyan-950/40 border border-cyan-500/30 rounded-xl text-xs text-cyan-300 animate-fadeIn">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-cyan-400" />
+            <Sparkles className="w-4 h-4 text-cyan-400 flex-shrink-0" />
             <span>
-              <strong>CodeDoctor AI Mode Active:</strong> Run your code and click &quot;Diagnose with CodeDoctor&quot; to receive structured root-cause analysis, concept explanations, and misconception detection.
+              <strong>CodeDoctor AI Mode Active:</strong> Run your code to inspect
+              its <strong>Code Health Report</strong> (5 dimensions) or request a
+              structured <strong>Pedagogical Diagnosis</strong> with progressive hints.
             </span>
           </div>
         </div>
       )}
 
-      {/* CodeDoctor Diagnosis Output Card & Progressive Hints */}
-      {codeDoctorEnabled && diagnosis && (
-        <div className="flex flex-col gap-4">
-          <DiagnosisCard diagnosis={diagnosis} />
-          <HintContainer diagnosisId={diagnosis.id} />
+      {/* CodeDoctor Output Section (Tabs if both diagnosis and health report are available) */}
+      {codeDoctorEnabled && (diagnosis || codeHealthReport) && (
+        <div className="flex flex-col gap-3">
+          {diagnosis && codeHealthReport && (
+            <div className="flex items-center gap-2 p-1 bg-slate-900/90 border border-slate-800 rounded-xl w-fit">
+              <button
+                type="button"
+                onClick={() => setActiveDoctorTab("diagnosis")}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  activeDoctorTab === "diagnosis"
+                    ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Stethoscope className="w-3.5 h-3.5" />
+                <span>Diagnosis &amp; Hints</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveDoctorTab("health")}
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                  activeDoctorTab === "health"
+                    ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                <Activity className="w-3.5 h-3.5" />
+                <span>Code Health Report</span>
+              </button>
+            </div>
+          )}
+
+          {/* Diagnosis & Hints Tab View */}
+          {diagnosis && (!codeHealthReport || activeDoctorTab === "diagnosis") && (
+            <div className="flex flex-col gap-4">
+              <DiagnosisCard diagnosis={diagnosis} />
+              <HintContainer diagnosisId={diagnosis.id} />
+            </div>
+          )}
+
+          {/* Code Health Report Tab View */}
+          {codeHealthReport &&
+            (!diagnosis || activeDoctorTab === "health") && (
+              <CodeHealthCard report={codeHealthReport} />
+            )}
         </div>
       )}
 
@@ -258,7 +402,7 @@ export const IDEContainer: React.FC = () => {
           onRun={handleRunCode}
           onResetTemplate={handleResetTemplate}
           language={language}
-          readOnly={isRunning || isDiagnosing}
+          readOnly={isBusy}
         />
 
         {/* Input / Output Console */}

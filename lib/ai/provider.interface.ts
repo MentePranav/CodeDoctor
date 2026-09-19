@@ -61,3 +61,24 @@ export interface IHintProvider {
   generateSolution(input: SolutionRevealInput): Promise<AISolutionRevealResponse>;
 }
 
+/**
+ * Sanitized input passed to the Code Health AI analysis provider.
+ */
+export interface CodeHealthInput {
+  language: SupportedLanguage;
+  sourceCode: string;
+  executionStatus: ExecutionStatus;
+  stdout?: string | null;
+  stderr?: string | null;
+  exitCode?: number | null;
+  diagnosis?: Diagnosis | null;
+}
+
+/**
+ * Pluggable provider interface for CodeDoctor Code Health AI analysis.
+ */
+export interface ICodeHealthProvider {
+  generateHealthAnalysis(input: CodeHealthInput): Promise<import("@/lib/validation/health.schema").AICodeHealthResponse>;
+}
+
+

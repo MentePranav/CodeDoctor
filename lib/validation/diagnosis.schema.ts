@@ -30,13 +30,7 @@ export const evidenceTypeEnum = z.enum([
   "user_input",
 ]);
 
-export const codeHealthReportSchema = z.object({
-  readabilityScore: z.number().min(0).max(100),
-  maintainabilityScore: z.number().min(0).max(100),
-  detectedAntiPatterns: z.array(z.string()),
-  strengths: z.array(z.string()),
-  improvementAreas: z.array(z.string()),
-});
+import { codeHealthReportSchema } from "./health.schema";
 
 export const misconceptionSchema = z.object({
   detected: z.boolean(),
