@@ -201,3 +201,32 @@ CONSTRAINT fk_hints_diagnosis_same_owner
 - The Supabase Service Role Key bypasses Row Level Security.
 - **Strict Rule**: The service role key is NEVER exposed to the client (`NEXT_PUBLIC_` prefix forbidden), never packaged into client JavaScript bundles, never used for standard user queries, and never logged.
 - All client and application server repository interactions utilize authenticated user sessions subject to active RLS.
+
+---
+
+## 8. Execution Boundary & Code Execution Security (Phase 4 Baseline)
+
+### 8.1 Absolute Host Isolation Invariant
+- **Rule**: Arbitrary user-submitted source code is NEVER executed inside the Next.js / Node.js web application server process.
+- **Prohibited Primitives**: `eval()`, `new Function()`, `child_process.exec()`, `child_process.execSync()`, `child_process.spawn()`, `child_process.spawnSync()`, and direct shell invocations (`cmd.exe`, `powershell`, `bash -c`) are strictly forbidden across all application server and service files.
+
+### 8.2 Phase 4 Deterministic Placeholder Backend
+- In Phase 4, the execution service connects to `PlaceholderExecutionBackend`.
+- Returns an explicit, honest system notice indicating that code execution is not yet configured in Phase 4.
+- Prohibits fake execution outputs (e.g. pretending `printf("hello")` executed when it did not).
+
+### 8.3 Input, Output & Resource Limits
+- **Source Code Limit**: 64 KB (`EXECUTION_CONSTRAINTS.MAX_SOURCE_CODE_BYTES`).
+- **Standard Input Limit**: 32 KB (`EXECUTION_CONSTRAINTS.MAX_STDIN_BYTES`).
+- **Output Truncation**: Standard output and standard error are truncated to 10,000 characters (`EXECUTION_CONSTRAINTS.MAX_OUTPUT_LENGTH`) to prevent memory exhaustion and database log flooding.
+
+### 8.4 Future Container Sandbox Requirements (Post-Phase 4)
+The future execution microservice must enforce:
+1. Hard CPU execution time limits (cgroups).
+2. Hard RAM memory caps (e.g. 256MB).
+3. Read-only root filesystem with ephemeral tmpfs.
+4. Non-root unprivileged execution user.
+5. Strict network egress blocking (no outbound internet access).
+6. Process / PID count limits to prevent fork bombs.
+7. Zero access to application source code, host filesystem, or environment credentials.
+

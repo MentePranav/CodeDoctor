@@ -212,3 +212,41 @@ Every table containing user data enforces Row Level Security (`ALTER TABLE ... E
 ### 7.3 Repository Pattern & Dual-Tier Defense
 Server repositories (`server/repositories/supabase/`) always execute queries using the authenticated user's client while supplying explicit `WHERE user_id = :userId` filters. This dual-tier defense ensures that if application-level filters are accidentally omitted, PostgreSQL RLS blocks cross-tenant leakage, and if RLS policies are misconfigured, application filters restrict results to the authenticated user.
 
+---
+
+## 8. Compiler / IDE & Execution Boundary Architecture (Phase 4)
+
+The online compiler and execution layer is structured to enforce a strict boundary between the web application server and code execution.
+
+```mermaid
+graph TD
+    Browser[Code Editor / Client UI] -->|POST /api/execution/run| APIRoute[Execution API Handler]
+    APIRoute -->|Verify Session| Auth[getAuthenticatedContext]
+    APIRoute -->|Validate Zod Schema| Validation[createSubmissionSchema]
+    APIRoute -->|Dispatch with verified userId| Service[ExecutionService]
+    
+    subgraph Execution Boundary
+        Service -->|Initial Record: pending| Repo[SubmissionRepository]
+        Service -->|Execute Request| Backend[IExecutionBackend]
+        
+        subgraph Current Phase vs Future Phase
+            Backend -.->|Current Phase 4| Placeholder[PlaceholderExecutionBackend\n(Safe Deterministic Notice)]
+            Backend -.->|Future Sandbox Phase| SandboxRunner[Hardened Sandbox Runner\n(Isolated Container Microservice)]
+        end
+        
+        Backend -->|Structured ExecutionResult| Service
+        Service -->|Update with Output & Exit Code| Repo
+    end
+
+    Repo -->|Persist Result| Supabase[(PostgreSQL + RLS)]
+    Service -->|Sanitized Result DTO| APIRoute
+    APIRoute -->|JSON Response| Browser
+```
+
+### 8.1 Execution Pipeline Invariants
+1. **Host Isolation**: Arbitrary user code is NEVER executed on the Next.js / Node.js application server.
+2. **Deterministic Safe Placeholder**: In Phase 4, `PlaceholderExecutionBackend` provides safe, deterministic feedback (`status: system_error`, `stderr: Code execution backend is not configured in Phase 4`) without faking execution or calling system shells.
+3. **Pluggable Backend**: The `IExecutionBackend` interface allows dropping in the future containerized execution runner without changing the API contract or domain service orchestration.
+4. **Output Limits**: Server-side output truncation (`EXECUTION_CONSTRAINTS.MAX_OUTPUT_LENGTH`) protects the persistence tier and client from denial-of-service via log flooding.
+
+
