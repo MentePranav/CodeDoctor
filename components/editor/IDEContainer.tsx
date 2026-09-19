@@ -4,15 +4,17 @@ import React, { useState, useCallback } from "react";
 import type { SupportedLanguage } from "@/types/submission";
 import type { Diagnosis } from "@/types/diagnosis";
 import type { CodeHealthReport } from "@/types/health";
+import type { TeachOutput } from "@/types/teach";
 import { getLanguageDefinition } from "@/config/languages";
 import { LanguageSelector } from "./LanguageSelector";
 import { CodeDoctorToggle } from "./CodeDoctorToggle";
-import { CodeEditor } from "./CodeEditor";
+import { CodeEditor, type CodeSelection } from "./CodeEditor";
 import { IOConsole, type ExecutionResultUI } from "./IOConsole";
 import {
   DiagnosisCard,
   HintContainer,
   CodeHealthCard,
+  TeachMeThisModal,
 } from "@/components/doctor";
 import {
   Play,
@@ -42,6 +44,18 @@ export const IDEContainer: React.FC = () => {
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  // Teach Me This State
+  const [teachModalOpen, setTeachModalOpen] = useState<boolean>(false);
+  const [selectedCodeForTeach, setSelectedCodeForTeach] = useState<string>("");
+  const [currentSelectionIndices, setCurrentSelectionIndices] = useState<{
+    start: number;
+    end: number;
+  } | null>(null);
+  const [teachOutput, setTeachOutput] = useState<TeachOutput | null>(null);
+  const [isTeaching, setIsTeaching] = useState<boolean>(false);
+  const [isDeepTeaching, setIsDeepTeaching] = useState<boolean>(false);
+  const [teachErrorMessage, setTeachErrorMessage] = useState<string | null>(null);
+
   const [executionResult, setExecutionResult] = useState<ExecutionResultUI>({
     status: "idle",
     stdout: "",
@@ -59,6 +73,8 @@ export const IDEContainer: React.FC = () => {
     setLastSubmissionId(null);
     setDiagnosis(null);
     setCodeHealthReport(null);
+    setTeachOutput(null);
+    setTeachModalOpen(false);
     setExecutionResult({
       status: "idle",
       stdout: "",
@@ -77,6 +93,8 @@ export const IDEContainer: React.FC = () => {
     setLastSubmissionId(null);
     setDiagnosis(null);
     setCodeHealthReport(null);
+    setTeachOutput(null);
+    setTeachModalOpen(false);
   };
 
   // Execute Code
@@ -233,6 +251,123 @@ export const IDEContainer: React.FC = () => {
     }
   }, [lastSubmissionId, isCheckingHealth]);
 
+  // Handle Teach Me This contextual trigger
+  const handleTeachMeThis = useCallback(
+    async (selection: CodeSelection) => {
+      setSelectedCodeForTeach(selection.selectedCode);
+      setCurrentSelectionIndices({
+        start: selection.selectionStart,
+        end: selection.selectionEnd,
+      });
+      setTeachModalOpen(true);
+      setTeachErrorMessage(null);
+      setTeachOutput(null);
+
+      // Check if submission exists
+      if (!lastSubmissionId) {
+        setTeachErrorMessage(
+          "Please click 'Run Code' first to establish a submission session before using Teach Me This."
+        );
+        return;
+      }
+
+      setIsTeaching(true);
+
+      try {
+        const response = await fetch("/api/teach", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            submissionId: lastSubmissionId,
+            language,
+            selectedCode: selection.selectedCode,
+            selectionStart: selection.selectionStart,
+            selectionEnd: selection.selectionEnd,
+            surroundingCode: selection.surroundingCode || sourceCode,
+            detailLevel: "concise",
+          }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+          setTeachErrorMessage(
+            data.error?.message ||
+              data.error ||
+              "Failed to generate explanation for selected code."
+          );
+          return;
+        }
+
+        setTeachOutput(data.data);
+      } catch (err) {
+        setTeachErrorMessage(
+          err instanceof Error
+            ? err.message
+            : "Network error requesting explanation."
+        );
+      } finally {
+        setIsTeaching(false);
+      }
+    },
+    [lastSubmissionId, language, sourceCode]
+  );
+
+  // Handle "Explain More" deep level request
+  const handleExplainMore = useCallback(async () => {
+    if (!lastSubmissionId || !currentSelectionIndices || isDeepTeaching) return;
+    setIsDeepTeaching(true);
+    setTeachErrorMessage(null);
+
+    try {
+      const response = await fetch("/api/teach", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          submissionId: lastSubmissionId,
+          language,
+          selectedCode: selectedCodeForTeach,
+          selectionStart: currentSelectionIndices.start,
+          selectionEnd: currentSelectionIndices.end,
+          surroundingCode: sourceCode,
+          detailLevel: "deep",
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        setTeachErrorMessage(
+          data.error?.message ||
+            data.error ||
+            "Failed to fetch deeper explanation."
+        );
+        return;
+      }
+
+      setTeachOutput(data.data);
+    } catch (err) {
+      setTeachErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Network error requesting deeper explanation."
+      );
+    } finally {
+      setIsDeepTeaching(false);
+    }
+  }, [
+    lastSubmissionId,
+    language,
+    selectedCodeForTeach,
+    currentSelectionIndices,
+    sourceCode,
+    isDeepTeaching,
+  ]);
+
   const isBusy = isRunning || isDiagnosing || isCheckingHealth;
 
   return (
@@ -336,9 +471,7 @@ export const IDEContainer: React.FC = () => {
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-cyan-400 flex-shrink-0" />
             <span>
-              <strong>CodeDoctor AI Mode Active:</strong> Run your code to inspect
-              its <strong>Code Health Report</strong> (5 dimensions) or request a
-              structured <strong>Pedagogical Diagnosis</strong> with progressive hints.
+              <strong>CodeDoctor AI Mode Active:</strong> Run code for diagnostics &amp; health, or <strong>highlight any code fragment</strong> in the editor to use <em>&quot;Teach Me This&quot;</em>.
             </span>
           </div>
         </div>
@@ -403,6 +536,8 @@ export const IDEContainer: React.FC = () => {
           onResetTemplate={handleResetTemplate}
           language={language}
           readOnly={isBusy}
+          codeDoctorEnabled={codeDoctorEnabled}
+          onTeachMeThis={handleTeachMeThis}
         />
 
         {/* Input / Output Console */}
@@ -413,6 +548,18 @@ export const IDEContainer: React.FC = () => {
           isRunning={isRunning}
         />
       </div>
+
+      {/* Teach Me This Modal */}
+      <TeachMeThisModal
+        isOpen={teachModalOpen}
+        onClose={() => setTeachModalOpen(false)}
+        selectedCode={selectedCodeForTeach}
+        teachOutput={teachOutput}
+        isLoading={isTeaching}
+        isDeepLoading={isDeepTeaching}
+        errorMessage={teachErrorMessage}
+        onExplainMore={handleExplainMore}
+      />
     </div>
   );
 };

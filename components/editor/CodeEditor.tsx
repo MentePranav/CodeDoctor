@@ -1,8 +1,15 @@
 "use client";
 
-import React, { useRef, useMemo } from "react";
+import React, { useRef, useMemo, useState } from "react";
 import { EXECUTION_CONSTRAINTS } from "@/config/constants";
-import { RotateCcw, Trash2 } from "lucide-react";
+import { RotateCcw, Trash2, Sparkles } from "lucide-react";
+
+export interface CodeSelection {
+  selectedCode: string;
+  selectionStart: number;
+  selectionEnd: number;
+  surroundingCode?: string;
+}
 
 interface CodeEditorProps {
   value: string;
@@ -11,6 +18,8 @@ interface CodeEditorProps {
   onResetTemplate?: () => void;
   language: string;
   readOnly?: boolean;
+  codeDoctorEnabled?: boolean;
+  onTeachMeThis?: (selection: CodeSelection) => void;
 }
 
 export const CodeEditor: React.FC<CodeEditorProps> = ({
@@ -20,8 +29,11 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   onResetTemplate,
   language,
   readOnly = false,
+  codeDoctorEnabled = false,
+  onTeachMeThis,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [selection, setSelection] = useState<CodeSelection | null>(null);
 
   // Calculate line numbers
   const lineCount = useMemo(() => {
@@ -41,6 +53,27 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   const isSizeNearLimit = byteSize > maxBytes * 0.8;
   const isSizeOverLimit = byteSize > maxBytes;
 
+  const handleSelection = () => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+
+    if (start !== end && end > start) {
+      const selected = value.substring(start, end);
+      if (selected.trim().length > 0) {
+        setSelection({
+          selectedCode: selected,
+          selectionStart: start,
+          selectionEnd: end,
+          surroundingCode: value,
+        });
+        return;
+      }
+    }
+    setSelection(null);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // Tab key support for 4 spaces
     if (e.key === "Tab") {
@@ -56,6 +89,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
       // Restore cursor position
       setTimeout(() => {
         textarea.selectionStart = textarea.selectionEnd = start + 4;
+        handleSelection();
       }, 0);
     }
 
@@ -81,6 +115,19 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Teach Me This Contextual Trigger Button when code is selected and CodeDoctor is ON */}
+          {codeDoctorEnabled && selection && onTeachMeThis && (
+            <button
+              type="button"
+              onClick={() => onTeachMeThis(selection)}
+              aria-label="Teach me this selected code"
+              className="flex items-center gap-1.5 px-3 py-1 bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white rounded-lg text-xs font-bold shadow-md shadow-cyan-950/40 transition transform active:scale-95 animate-fadeIn cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-cyan-200" />
+              <span>Teach Me This</span>
+            </button>
+          )}
+
           {/* Byte size indicator */}
           <span
             className={`font-mono text-[11px] px-2 py-0.5 rounded ${
@@ -109,7 +156,10 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
 
           <button
             type="button"
-            onClick={() => onChange("")}
+            onClick={() => {
+              onChange("");
+              setSelection(null);
+            }}
             title="Clear editor"
             className="flex items-center gap-1 hover:text-red-400 transition text-slate-400 cursor-pointer"
           >
@@ -139,6 +189,9 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
+          onSelect={handleSelection}
+          onKeyUp={handleSelection}
+          onMouseUp={handleSelection}
           readOnly={readOnly}
           spellCheck={false}
           autoCapitalize="off"
@@ -152,7 +205,16 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
 
       {/* Editor Footer Help */}
       <div className="flex items-center justify-between px-4 py-1.5 bg-slate-900/60 border-t border-slate-800/80 text-[11px] text-slate-500">
-        <span>Tip: Press <kbd className="px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">Ctrl</kbd> + <kbd className="px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">Enter</kbd> to Run</span>
+        <div className="flex items-center gap-2">
+          <span>
+            Tip: Press <kbd className="px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">Ctrl</kbd> + <kbd className="px-1 py-0.5 rounded bg-slate-800 text-slate-300 font-mono">Enter</kbd> to Run
+          </span>
+          {codeDoctorEnabled && (
+            <span className="hidden sm:inline text-cyan-400/80 font-medium">
+              • Highlight code to use &quot;Teach Me This&quot;
+            </span>
+          )}
+        </div>
         <span>UTF-8</span>
       </div>
     </div>

@@ -403,6 +403,54 @@ Traditional automated graders often invent arbitrary scores (e.g. `73/100`) that
    - Else $\rightarrow$ `UNKNOWN`.
 4. **Honest Limitations & Disclaimers**: Every dimension includes explicit scope disclaimers (e.g., passing static checks on a single test case does not mathematically prove memory safety or universal algorithmic correctness).
 
+---
+
+## 12. "Teach Me This" Pedagogical Architecture (Phase 8)
+
+The "Teach Me This" feature enables learners to highlight any code snippet in the editor (up to 2,000 characters) and receive an immediate, beginner-friendly explanation answering:
+- **"What does this piece of code mean?"**
+- **"Why does it work this way?"**
+
+```mermaid
+graph TD
+    Client[Code Editor / Client UI] -->|Select code snippet| Highlight[Selected Code: 1-2000 chars]
+    Highlight -->|Click 'Teach Me This'| API[POST /api/teach]
+    API -->|Verify Session & AuthContext| Auth[getAuthenticatedContext]
+    API -->|Validate Zod Schema & Bounds| Schema[teachRequestSchema]
+    API -->|Dispatch authContext & payload| Service[TeachService]
+
+    subgraph Service & Authorization Boundary
+        Service -->|Verify Submission Ownership| SubRepo[SubmissionRepository]
+        SubRepo -->|Verify Owner Invariant| Policy[AuthorizationPolicy]
+        Service -->|Fetch Linked Diagnosis Context| DiagRepo[DiagnosisRepository]
+        Service -->|Format Quarantined Prompt| PromptEngine[Prompt & Delimiter Engine]
+    end
+
+    subgraph Untrusted AI Teaching Boundary
+        PromptEngine -->|Quarantined Selected + Surrounding Code| Provider[ITeachProvider]
+        Provider -.->|Active Provider| Gemini[GeminiTeachProvider / Google Gemini API]
+        Provider -.->|Dev / Test Provider| Mock[MockTeachProvider / Deterministic Mock]
+        Provider -->|Raw AI JSON Output| AIQuarantine[aiTeachResponseSchema\n(Strict Zod Quarantine)]
+    end
+
+    AIQuarantine -->|Validated Response| Service
+    Service -->|Record Safe Telemetry (No Source Code)| Telemetry[TeachEvent Telemetry]
+    Service -->|Structured TeachOutput DTO| API
+    API -->|Deliver JSON Response| Client
+    Client -->|Display Compact Modal| Modal[TeachMeThisModal UI]
+```
+
+### 12.1 Architectural Invariants & Product Boundary
+1. **Not a Chatbot**: "Teach Me This" is strictly an on-demand code explainer. It does NOT implement open-ended multi-turn AI conversations, arbitrary prompt execution, or autonomous code generation.
+2. **Strict Selection & Context Bounds**:
+   - `MAX_SELECTED_CODE_CHARS`: 2,000 characters.
+   - `MAX_SURROUNDING_CODE_CHARS`: 4,000 characters.
+   - Selections exceeding bounds are rejected cleanly with validation errors.
+3. **Multi-Tier Identity Derivation**: User identity is derived strictly from server-side cryptographic session cookies (`getAuthenticatedContext()`). Client-supplied user IDs are completely ignored.
+4. **Controlled Depth Levels**: Default queries return `"concise"` explanations. Learners can click "Explain More" to retrieve an expanded `"deep"` conceptual breakdown without opening an unconstrained chat session.
+5. **Privacy-Preserving Telemetry**: Usage events (`TeachEvent`) record only metadata (language, length, timestamp, detail level) and NEVER log raw student source code to server logs.
+6. **Honest AI Disclaimer**: Teach Me This provides an AI-generated pedagogical explanation and is not a formal mathematical proof or guarantee of absolute correctness.
+
 
 
 

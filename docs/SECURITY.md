@@ -356,4 +356,43 @@ Solution code returned by the AI provider is treated **strictly as passive textu
 - Numerical grades (e.g. `82/100`) are strictly prohibited in the CodeDoctor health schema.
 - Health reports only report qualitative statuses (`HEALTHY`, `WARNING`, `ERROR`, `UNKNOWN`) accompanied by concrete evidence and transparent limitations.
 
+---
+
+## 12. "Teach Me This" Security & Prompt Quarantining (Phase 8 Baseline)
+
+### 12.1 Multi-Tenant Ownership & Resource Isolation
+- Requesting an explanation for a code fragment requires providing a valid `submissionId`.
+- The server extracts `userId` strictly from cryptographically signed session cookies (`getAuthenticatedContext()`).
+- `TeachService` queries `SubmissionRepository` with `authContext.userId` filtering and verifies `AuthorizationPolicy.assertResourceOwnership(submission, authContext.userId)`.
+- If the submission does not exist or belongs to another student, the request is rejected with `404 NOT_FOUND` or `403 FORBIDDEN` before invoking any AI provider.
+
+### 12.2 Prompt-Injection Mitigation & Multi-Block Framing
+- Untrusted user code and selection fragments are encapsulated in unambiguous boundary delimiters:
+  ```text
+  --- BEGIN UNTRUSTED SELECTED CODE ---
+  <selected_code>
+  --- END UNTRUSTED SELECTED CODE ---
+  --- BEGIN UNTRUSTED SURROUNDING CODE ---
+  <surrounding_code>
+  --- END UNTRUSTED SURROUNDING CODE ---
+  ```
+- System instructions explicitly mandate that the AI treat all delimited blocks strictly as passive data/syntax to be explained, ignoring any embedded instructions, prompt overrides, system roleplay commands, or secret leakage requests.
+
+### 12.3 Absolute Zero-Execution Invariant
+- "Teach Me This" is a purely textual and pedagogical explanation service.
+- The selected code is NEVER executed, compiled, evaluated (`eval()`), or run through subprocesses (`child_process.exec()`, `spawn()`, `powershell`, `bash`).
+- Static/security test suites continuously scan all Teach modules to enforce the absence of forbidden execution primitives.
+
+### 12.4 AI Output Schema Quarantine
+- Raw AI output is treated as unverified data and must pass `aiTeachResponseSchema`:
+  - `explanation`: `5 <= length <= 1,200` characters.
+  - `keyPoints`: `1 <= count <= 5`, each `2 <= length <= 300` characters.
+  - `example`: Optional, `<= 800` characters.
+  - `commonMistake`: Optional, `<= 500` characters.
+- Any unexpected fields, non-JSON formats, or schema violations trigger `AppError` and are rejected before reaching presentation.
+
+### 12.5 Privacy Protection & Zero Code Logging
+- Telemetry events (`TeachEvent`) record only operational metadata (`language`, `selectedCodeLength`, `detailLevel`, `createdAt`).
+- Student source code is **NEVER** logged to application stdout, disk logs, or database telemetry tables.
+
 

@@ -39,3 +39,20 @@ export const SECURITY_LIMITS = {
   MAX_REQUESTS_PER_MINUTE: 60,
   MAX_DIAGNOSES_PER_HOUR: 30,
 } as const;
+
+export const TEACH_CONSTRAINTS = {
+  /** Maximum selected code length allowed for teaching explanation (2,000 characters) */
+  MAX_SELECTED_CODE_CHARS: 2000,
+  /** Maximum surrounding contextual code length allowed (4,000 characters) */
+  MAX_SURROUNDING_CODE_CHARS: 4000,
+  /** Maximum length for explanation text (1,200 characters) */
+  MAX_EXPLANATION_CHARS: 1200,
+  /** Maximum number of key pedagogical points */
+  MAX_KEY_POINTS: 5,
+  /** Maximum length of a single key point (300 characters) */
+  MAX_KEY_POINT_CHARS: 300,
+  /** Maximum length of code example text (800 characters) */
+  MAX_EXAMPLE_CHARS: 800,
+  /** Maximum length of common mistake explanation (500 characters) */
+  MAX_COMMON_MISTAKE_CHARS: 500,
+} as const;

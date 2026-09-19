@@ -1,10 +1,12 @@
 import type { SupportedLanguage, ExecutionStatus } from "@/types/submission";
 import type { Diagnosis } from "@/types/diagnosis";
 import type { ProgressiveHintLevel, Hint } from "@/types/hint";
+import type { TeachDetailLevel } from "@/types/teach";
 import type {
   AIDiagnosisResponseInput,
   AIHintResponse,
   AISolutionRevealResponse,
+  AITeachResponse,
 } from "@/lib/validation";
 
 /**
@@ -79,6 +81,24 @@ export interface CodeHealthInput {
  */
 export interface ICodeHealthProvider {
   generateHealthAnalysis(input: CodeHealthInput): Promise<import("@/lib/validation/health.schema").AICodeHealthResponse>;
+}
+
+/**
+ * Sanitized input passed to the Teach Me This AI provider.
+ */
+export interface TeachInput {
+  language: SupportedLanguage;
+  selectedCode: string;
+  surroundingCode?: string;
+  detailLevel?: TeachDetailLevel;
+  diagnosis?: Diagnosis | null;
+}
+
+/**
+ * Pluggable provider interface for CodeDoctor Teach Me This explanations.
+ */
+export interface ITeachProvider {
+  explain(input: TeachInput): Promise<AITeachResponse>;
 }
 
 
