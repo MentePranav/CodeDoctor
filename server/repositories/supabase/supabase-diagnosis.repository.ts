@@ -1,0 +1,158 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { IDiagnosisRepository } from "@/server/repositories/diagnosis.repository";
+import type { Diagnosis, BugCategory, DiagnosisSeverity, CodeHealthReport } from "@/types/diagnosis";
+import type { Hint, HintLevel } from "@/types/hint";
+import { AppError } from "@/server/errors";
+
+export interface DatabaseDiagnosisRow {
+  id: string;
+  submission_id: string;
+  user_id: string;
+  bug_category: BugCategory;
+  severity: DiagnosisSeverity;
+  root_cause: string;
+  concept: string;
+  explanation: string;
+  confidence: number;
+  health_report: CodeHealthReport | null;
+  created_at: string;
+}
+
+export interface DatabaseHintRow {
+  id: string;
+  diagnosis_id: string;
+  user_id: string;
+  hint_level: HintLevel;
+  hint_text: string;
+  is_unlocked: boolean;
+  created_at: string;
+}
+
+export function mapDiagnosisRowToDomain(row: DatabaseDiagnosisRow): Diagnosis {
+  return {
+    id: row.id,
+    submissionId: row.submission_id,
+    userId: row.user_id,
+    bugCategory: row.bug_category,
+    severity: row.severity,
+    rootCause: row.root_cause,
+    underlyingConcept: row.concept,
+    explanation: row.explanation,
+    confidence: row.confidence,
+    healthReport: row.health_report || undefined,
+    createdAt: new Date(row.created_at),
+  };
+}
+
+export function mapHintRowToDomain(row: DatabaseHintRow): Hint {
+  return {
+    id: row.id,
+    diagnosisId: row.diagnosis_id,
+    userId: row.user_id,
+    hintLevel: row.hint_level,
+    hintText: row.hint_text,
+    isUnlocked: row.is_unlocked,
+    createdAt: new Date(row.created_at),
+  };
+}
+
+export class SupabaseDiagnosisRepository implements IDiagnosisRepository {
+  constructor(private readonly supabase: SupabaseClient) {}
+
+  async findById(id: string, userId: string): Promise<Diagnosis | null> {
+    const { data, error } = await this.supabase
+      .from("diagnoses")
+      .select("*")
+      .eq("id", id)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) {
+      throw new AppError(`Failed to fetch diagnosis: ${error.message}`, 500, "DATABASE_ERROR");
+    }
+
+    return data ? mapDiagnosisRowToDomain(data as DatabaseDiagnosisRow) : null;
+  }
+
+  async findBySubmissionId(submissionId: string, userId: string): Promise<Diagnosis | null> {
+    const { data, error } = await this.supabase
+      .from("diagnoses")
+      .select("*")
+      .eq("submission_id", submissionId)
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) {
+      throw new AppError(`Failed to fetch diagnosis: ${error.message}`, 500, "DATABASE_ERROR");
+    }
+
+    return data ? mapDiagnosisRowToDomain(data as DatabaseDiagnosisRow) : null;
+  }
+
+  async create(diagnosis: Omit<Diagnosis, "id" | "createdAt">): Promise<Diagnosis> {
+    const { data, error } = await this.supabase
+      .from("diagnoses")
+      .insert({
+        submission_id: diagnosis.submissionId,
+        user_id: diagnosis.userId,
+        bug_category: diagnosis.bugCategory,
+        severity: diagnosis.severity,
+        root_cause: diagnosis.rootCause,
+        concept: diagnosis.underlyingConcept,
+        explanation: diagnosis.explanation,
+        confidence: diagnosis.confidence,
+        health_report: diagnosis.healthReport || null,
+      })
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      throw new AppError(
+        `Failed to persist diagnosis: ${error?.message || "Unknown error"}`,
+        500,
+        "DATABASE_ERROR"
+      );
+    }
+
+    return mapDiagnosisRowToDomain(data as DatabaseDiagnosisRow);
+  }
+
+  async createHints(hints: Array<Omit<Hint, "id" | "createdAt">>): Promise<Hint[]> {
+    if (hints.length === 0) return [];
+
+    const rowsToInsert = hints.map((h) => ({
+      diagnosis_id: h.diagnosisId,
+      user_id: h.userId,
+      hint_level: h.hintLevel,
+      hint_text: h.hintText,
+      is_unlocked: h.isUnlocked ?? false,
+    }));
+
+    const { data, error } = await this.supabase.from("hints").insert(rowsToInsert).select("*");
+
+    if (error || !data) {
+      throw new AppError(
+        `Failed to persist hints: ${error?.message || "Unknown error"}`,
+        500,
+        "DATABASE_ERROR"
+      );
+    }
+
+    return data.map((row) => mapHintRowToDomain(row as DatabaseHintRow));
+  }
+
+  async findHintsByDiagnosisId(diagnosisId: string, userId: string): Promise<Hint[]> {
+    const { data, error } = await this.supabase
+      .from("hints")
+      .select("*")
+      .eq("diagnosis_id", diagnosisId)
+      .eq("user_id", userId)
+      .order("hint_level", { ascending: true });
+
+    if (error) {
+      throw new AppError(`Failed to fetch hints: ${error.message}`, 500, "DATABASE_ERROR");
+    }
+
+    return (data || []).map((row) => mapHintRowToDomain(row as DatabaseHintRow));
+  }
+}

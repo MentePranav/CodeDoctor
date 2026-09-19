@@ -169,3 +169,46 @@ Application Domain Boundaries
        ├── Topic Mastery (user_id, concept_id)
        └── Learning Paths & Progress
 ```
+
+---
+
+## 7. Database Persistence & Row-Level Security Architecture (Phase 3)
+
+The persistence tier utilizes PostgreSQL managed via Supabase, with complete database-enforced multi-tenant isolation.
+
+```mermaid
+graph TD
+    subgraph Server Application Context
+        AuthCtx[getAuthenticatedContext] -->|verified userId| Service[Domain Service]
+        Service -->|explicit user_id filter| Repo[Supabase Repository]
+    end
+
+    subgraph PostgreSQL Database Engine
+        Repo -->|JWT Bearer / auth.uid| Tables[Public Schema Tables]
+        subgraph RLS Engine
+            Tables -->|auth.uid = user_id| RLSCheck{RLS Policy Check}
+            RLSCheck -->|Pass| RowAccess[Permitted Row Access]
+            RLSCheck -->|Deny| EmptyResult[Empty Rowset / Error]
+        end
+        subgraph Relational Integrity
+            SubTable[(submissions)] -->|Composite FK: submission_id, user_id| DiagTable[(diagnoses)]
+            DiagTable -->|Composite FK: diagnosis_id, user_id| HintTable[(hints)]
+        end
+    end
+```
+
+### 7.1 Database Schema & Composite Foreign Keys
+- **Tables**: `profiles`, `topics`, `submissions`, `diagnoses`, `hints`, `topic_mastery`.
+- **Dual-Tier Ownership Integrity**: In addition to foreign key references (`submission_id -> submissions(id)`), child tables implement composite foreign keys (`(submission_id, user_id) REFERENCES submissions(id, user_id)`). This guarantees at the database storage engine layer that a user cannot attach a diagnosis or hint to another user's submission, eliminating cross-tenant pointer manipulation attacks.
+- **Automated Profile Lifecycle**: Database triggers (`on_auth_user_created`) automatically populate `public.profiles` when new users are registered in `auth.users`.
+
+### 7.2 Row-Level Security (RLS) Policy Matrix
+Every table containing user data enforces Row Level Security (`ALTER TABLE ... ENABLE ROW LEVEL SECURITY; ALTER TABLE ... FORCE ROW LEVEL SECURITY;`):
+- `SELECT`: `auth.uid() = user_id` (or `auth.role() = 'authenticated'` for shared curriculum `topics`).
+- `INSERT`: `auth.uid() = user_id` (with `CHECK (auth.uid() = user_id)`).
+- `UPDATE`: `auth.uid() = user_id` (with `USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id)`).
+- `DELETE`: `auth.uid() = user_id` (with `USING (auth.uid() = user_id)`).
+
+### 7.3 Repository Pattern & Dual-Tier Defense
+Server repositories (`server/repositories/supabase/`) always execute queries using the authenticated user's client while supplying explicit `WHERE user_id = :userId` filters. This dual-tier defense ensures that if application-level filters are accidentally omitted, PostgreSQL RLS blocks cross-tenant leakage, and if RLS policies are misconfigured, application filters restrict results to the authenticated user.
+

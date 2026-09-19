@@ -160,3 +160,44 @@ CodeDoctor explicitly models and mitigates the following 12 threat vectors:
 
 ### 6.5 Token Secrecy Guarantee
 - Access tokens, refresh tokens, provider OAuth credentials, and `SUPABASE_SERVICE_ROLE_KEY` are never returned in public JSON payloads (such as `/api/auth/me` or `/api/health`) or included in application log traces.
+
+---
+
+## 7. Database Security & Row Level Security (RLS) Architecture (Phase 3 Baseline)
+
+### 7.1 Dual-Tier Defense Model
+CodeDoctor implements authorization at both the application tier and the database kernel tier:
+
+```
+Tier 1: Application Server Authorization
+   Request -> getAuthenticatedContext() -> AuthorizationPolicy.assertResourceOwnership()
+   -> Repository scoped query (WHERE user_id = :authUserId)
+
+Tier 2: PostgreSQL Kernel Authorization (Defense-in-Depth)
+   PostgreSQL RLS Engine -> Evaluates USING (auth.uid() = user_id)
+   -> Blocks cross-tenant SELECT, UPDATE, DELETE at the storage engine
+```
+
+Even if an application developer mistakenly omits a `user_id` filter in a future query, the PostgreSQL RLS kernel intercepts the query and restricts results exclusively to rows matching `auth.uid()`.
+
+### 7.2 Composite Foreign Key Ownership Enforcement
+To prevent cross-tenant relationship forgery (e.g. User B creating a diagnosis pointing to User A's submission), the PostgreSQL schema enforces composite foreign keys:
+
+```sql
+-- Diagnoses must match submission ID AND user ID of the owner
+CONSTRAINT fk_diagnoses_submission_same_owner
+    FOREIGN KEY (submission_id, user_id)
+    REFERENCES public.submissions(id, user_id)
+    ON DELETE CASCADE;
+
+-- Hints must match diagnosis ID AND user ID of the owner
+CONSTRAINT fk_hints_diagnosis_same_owner
+    FOREIGN KEY (diagnosis_id, user_id)
+    REFERENCES public.diagnoses(id, user_id)
+    ON DELETE CASCADE;
+```
+
+### 7.3 Service Role Key Isolation
+- The Supabase Service Role Key bypasses Row Level Security.
+- **Strict Rule**: The service role key is NEVER exposed to the client (`NEXT_PUBLIC_` prefix forbidden), never packaged into client JavaScript bundles, never used for standard user queries, and never logged.
+- All client and application server repository interactions utilize authenticated user sessions subject to active RLS.
