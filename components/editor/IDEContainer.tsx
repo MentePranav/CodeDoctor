@@ -8,7 +8,7 @@ import { LanguageSelector } from "./LanguageSelector";
 import { CodeDoctorToggle } from "./CodeDoctorToggle";
 import { CodeEditor } from "./CodeEditor";
 import { IOConsole, type ExecutionResultUI } from "./IOConsole";
-import { DiagnosisCard } from "@/components/doctor";
+import { DiagnosisCard, HintContainer } from "@/components/doctor";
 import { Play, Loader2, AlertTriangle, Stethoscope, Sparkles } from "lucide-react";
 
 export const IDEContainer: React.FC = () => {
@@ -241,9 +241,12 @@ export const IDEContainer: React.FC = () => {
         </div>
       )}
 
-      {/* CodeDoctor Diagnosis Output Card */}
+      {/* CodeDoctor Diagnosis Output Card & Progressive Hints */}
       {codeDoctorEnabled && diagnosis && (
-        <DiagnosisCard diagnosis={diagnosis} />
+        <div className="flex flex-col gap-4">
+          <DiagnosisCard diagnosis={diagnosis} />
+          <HintContainer diagnosisId={diagnosis.id} />
+        </div>
       )}
 
       {/* Main Workspace Layout */}

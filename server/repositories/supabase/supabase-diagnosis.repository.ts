@@ -8,8 +8,12 @@ import type {
   MisconceptionDetails,
   DiagnosisEvidence,
 } from "@/types/diagnosis";
-import type { Hint, HintLevel } from "@/types/hint";
+import type { Hint } from "@/types/hint";
 import { AppError } from "@/server/errors";
+import {
+  DatabaseHintRow,
+  mapHintRowToDomain,
+} from "./supabase-hint.repository";
 
 export interface DatabaseDiagnosisPayload {
   healthReport?: CodeHealthReport;
@@ -28,16 +32,6 @@ export interface DatabaseDiagnosisRow {
   explanation: string;
   confidence: number;
   health_report: DatabaseDiagnosisPayload | CodeHealthReport | null;
-  created_at: string;
-}
-
-export interface DatabaseHintRow {
-  id: string;
-  diagnosis_id: string;
-  user_id: string;
-  hint_level: HintLevel;
-  hint_text: string;
-  is_unlocked: boolean;
   created_at: string;
 }
 
@@ -72,18 +66,6 @@ export function mapDiagnosisRowToDomain(row: DatabaseDiagnosisRow): Diagnosis {
     misconception,
     evidence,
     healthReport,
-    createdAt: new Date(row.created_at),
-  };
-}
-
-export function mapHintRowToDomain(row: DatabaseHintRow): Hint {
-  return {
-    id: row.id,
-    diagnosisId: row.diagnosis_id,
-    userId: row.user_id,
-    hintLevel: row.hint_level,
-    hintText: row.hint_text,
-    isUnlocked: row.is_unlocked,
     createdAt: new Date(row.created_at),
   };
 }

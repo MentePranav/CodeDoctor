@@ -289,5 +289,59 @@ graph TD
 3. **Prompt-Injection Defense**: Student code is isolated within explicit boundary delimiters (`--- BEGIN UNTRUSTED STUDENT SOURCE CODE ---`) and treated strictly as data to be analyzed.
 4. **Pedagogical Misconception Modeling**: Identifies mental model gaps (such as variable values vs memory addresses) with bounded confidence scores (0.0 to 1.0).
 
+---
+
+## 10. Progressive Hint Engine & Lifecycle (Phase 6)
+
+The Progressive Hint Engine provides layered, Socratic guidance to empower students to solve coding obstacles independently before revealing the solution.
+
+```mermaid
+graph TD
+    Client[CodeDoctor IDE / Client UI] -->|POST /api/hints { diagnosisId, level }| HintAPI[Hints API Handler]
+    Client -->|POST /api/hints/reveal-solution { diagnosisId }| SolAPI[Solution Reveal API Handler]
+    
+    HintAPI -->|Verify Session & UUID| Auth[getAuthenticatedContext]
+    SolAPI -->|Verify Session & UUID| Auth
+
+    subgraph Service & Sequence Boundary
+        HintAPI -->|Dispatch authContext, diagnosisId, level| HintService[HintService]
+        SolAPI -->|Dispatch authContext, diagnosisId| HintService
+
+        HintService -->|Verify Diagnosis Ownership| DiagRepo[DiagnosisRepository]
+        HintService -->|Verify Submission Ownership| SubRepo[SubmissionRepository]
+        HintService -->|Fetch Unlocked Hints| HintRepo[HintRepository]
+        
+        HintService -->|Check Sequence Rule: level == maxUnlocked + 1| SequenceGuard{Sequence Valid?}
+        SequenceGuard -->|No: Level Skipped| SequenceErr[Reject 409 HINT_SEQUENCE_VIOLATION]
+        SequenceGuard -->|Level Already Unlocked| Idempotency[Return Cached Hint from DB]
+        SequenceGuard -->|Yes: Valid Next Level| PromptBuilder[Prompt & Delimiter Engine]
+    end
+
+    subgraph Untrusted AI Hint Boundary
+        PromptBuilder -->|Framed Source Code + Telemetry| Provider[IHintProvider]
+        Provider -.->|Active Provider| GeminiHint[GeminiHintProvider / Google Gemini API]
+        Provider -.->|Dev / Test Provider| MockHint[MockHintProvider / Deterministic Mock]
+        Provider -->|Raw Output| SchemaGuard[aiHintResponseSchema / aiSolutionRevealResponseSchema]
+    end
+
+    SchemaGuard -->|Validated Hint / Solution| HintService
+    HintService -->|Persist to public.hints (RLS)| HintRepo
+    HintRepo -->|PostgreSQL Storage| DB[(PostgreSQL / Supabase)]
+    HintService -->|Sanitized DTO| Client
+```
+
+### 10.1 Progressive Hierarchy
+1. **Level 1 (NUDGE)**: Small Socratic question or gentle observation.
+2. **Level 2 (CONCEPT)**: Reminder of the underlying language specification or CS concept.
+3. **Level 3 (GUIDANCE)**: Concrete structural direction (operator, parameter, or syntax element).
+4. **Level 4 (NEAR_SOLUTION)**: Pinpointed guidance on the exact modification without full code giveaway.
+5. **Solution Reveal (OPTIONAL & EXPLICIT)**: Controlled full code fix and explanation, recorded as learning telemetry for future mastery evaluation.
+
+### 10.2 Server-Side Progression & Cost Protection Invariants
+1. **Server-Enforced Sequence**: Clients cannot bypass earlier hint levels (e.g. requesting Level 3 before Level 2 returns `409 HINT_SEQUENCE_VIOLATION`).
+2. **Deterministic Idempotency**: Re-requesting an already unlocked hint level returns the existing record from the database without invoking external AI inference.
+3. **Strict Composite Ownership**: Every hint query and mutation asserts `auth.uid() = user_id` and enforces composite database foreign keys `(diagnosis_id, user_id)`.
+
+
 
 

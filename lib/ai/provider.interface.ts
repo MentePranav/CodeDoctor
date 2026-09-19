@@ -1,5 +1,11 @@
 import type { SupportedLanguage, ExecutionStatus } from "@/types/submission";
-import type { AIDiagnosisResponseInput } from "@/lib/validation";
+import type { Diagnosis } from "@/types/diagnosis";
+import type { ProgressiveHintLevel, Hint } from "@/types/hint";
+import type {
+  AIDiagnosisResponseInput,
+  AIHintResponse,
+  AISolutionRevealResponse,
+} from "@/lib/validation";
 
 /**
  * Sanitized diagnostic input passed to the AI provider boundary.
@@ -25,3 +31,33 @@ export interface DiagnosticianInput {
 export interface IDiagnosticianProvider {
   diagnose(input: DiagnosticianInput): Promise<AIDiagnosisResponseInput>;
 }
+
+/**
+ * Sanitized input passed to the Progressive Hint provider.
+ */
+export interface HintInput {
+  language: SupportedLanguage;
+  sourceCode: string;
+  diagnosis: Diagnosis;
+  requestedLevel: ProgressiveHintLevel;
+  previousHints?: Hint[];
+}
+
+/**
+ * Sanitized input passed to the Solution Reveal provider.
+ */
+export interface SolutionRevealInput {
+  language: SupportedLanguage;
+  sourceCode: string;
+  diagnosis: Diagnosis;
+  previousHints?: Hint[];
+}
+
+/**
+ * Pluggable provider interface for CodeDoctor Progressive Hints & Solution Reveal.
+ */
+export interface IHintProvider {
+  generateHint(input: HintInput): Promise<AIHintResponse>;
+  generateSolution(input: SolutionRevealInput): Promise<AISolutionRevealResponse>;
+}
+

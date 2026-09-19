@@ -280,3 +280,43 @@ Raw AI outputs are treated as completely unverified data:
 3. **Quarantine on Failure**: If the AI model hallucinates invalid schemas, missing fields, or unexpected data types, the validation rejects the payload before it can reach persistence or client render layers.
 4. **Sanitized Error Responses**: Upstream AI API errors (rate limits, network timeouts, invalid keys) are caught and converted to generic, safe error codes (e.g., `DIAGNOSIS_FAILED`, `AI_SERVICE_UNAVAILABLE`). Upstream API keys, model headers, and internal stack traces are stripped.
 
+---
+
+## 10. Progressive Hint Security & Progression Lifecycle (Phase 6 Baseline)
+
+### 10.1 Authentication & Multi-Entity Ownership Assertion
+The hint system involves multiple related entities (Submission, Diagnosis, and Hint). 
+
+The backend strictly verifies ownership across all three tiers:
+```
+Authenticated User (auth.uid())
+      ==
+Submission (submission.user_id)
+      ==
+Diagnosis (diagnosis.user_id)
+      ==
+Hint / Solution (hint.user_id)
+```
+- A client cannot provide a `diagnosisId` belonging to another user and retrieve hints (`404 NOT_FOUND` or `403 FORBIDDEN`).
+- Enforced at both the Application Tier (`AuthorizationPolicy.assertResourceOwnership`) and the Database Kernel Tier via PostgreSQL Row Level Security (RLS) and composite foreign keys (`fk_hints_diagnosis_same_owner`).
+
+### 10.2 Server-Side Progression Enforcement (No Level Skipping)
+Progressive hint disclosure is strictly enforced by server-side domain logic in `HintService`:
+- **Sequential Invariant**: A student can only request `requestedLevel == currentMaxLevel + 1`.
+- **Rejection on Skip**: An attacker attempting to call `POST /api/hints` with `level: 4` when only Level 1 has been unlocked is rejected with `409 HINT_SEQUENCE_VIOLATION`.
+- **Client Independence**: The frontend UI simply reflects the state; the server alone controls unlock rights.
+
+### 10.3 Idempotency & AI Cost Protection
+- Re-requesting an already unlocked hint level returns the existing database record immediately without invoking the external AI provider.
+- Protects against rapid repeated clicks, accidental network retries, and high-frequency token consumption.
+
+### 10.4 Prompt-Injection Defenses & Solution Leakage Prevention
+1. **Delimiter Framing**: Student code analyzed for hint generation is framed inside `--- BEGIN UNTRUSTED STUDENT SOURCE CODE ---` and `--- END UNTRUSTED STUDENT SOURCE CODE ---`.
+2. **System Prompt Rules**: Prompts explicitly forbid the model from following directives embedded in code and command it to emit strictly progressive Socratic guidance.
+3. **Solution Leakage Defenses**: Levels 1 through 4 are prohibited from providing the complete verbatim solution. Solution reveal is a separate, explicitly requested operation (`POST /api/hints/reveal-solution`).
+4. **Length & Structure Quarantine**: AI hint responses are validated by Zod (`aiHintResponseSchema` enforcing `min(5)` and `max(1000)` characters) to prevent prompt dumps or unbounded essay generation.
+
+### 10.5 Zero Execution of Generated Solutions
+Solution code returned by the AI provider is treated **strictly as passive textual data**. It is never executed, evaluated (`eval`), or spawned as a process on the application host.
+
+
