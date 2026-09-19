@@ -2,12 +2,14 @@
 
 import React, { useState, useCallback } from "react";
 import type { SupportedLanguage } from "@/types/submission";
+import type { Diagnosis } from "@/types/diagnosis";
 import { getLanguageDefinition } from "@/config/languages";
 import { LanguageSelector } from "./LanguageSelector";
 import { CodeDoctorToggle } from "./CodeDoctorToggle";
 import { CodeEditor } from "./CodeEditor";
 import { IOConsole, type ExecutionResultUI } from "./IOConsole";
-import { Play, Loader2, AlertTriangle, ShieldCheck } from "lucide-react";
+import { DiagnosisCard } from "@/components/doctor";
+import { Play, Loader2, AlertTriangle, Stethoscope, Sparkles } from "lucide-react";
 
 export const IDEContainer: React.FC = () => {
   const [language, setLanguage] = useState<SupportedLanguage>("c");
@@ -15,6 +17,9 @@ export const IDEContainer: React.FC = () => {
   const [stdin, setStdin] = useState<string>("");
   const [codeDoctorEnabled, setCodeDoctorEnabled] = useState<boolean>(false);
   const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [isDiagnosing, setIsDiagnosing] = useState<boolean>(false);
+  const [lastSubmissionId, setLastSubmissionId] = useState<string | null>(null);
+  const [diagnosis, setDiagnosis] = useState<Diagnosis | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [executionResult, setExecutionResult] = useState<ExecutionResultUI>({
@@ -31,6 +36,8 @@ export const IDEContainer: React.FC = () => {
     setLanguage(newLang);
     const def = getLanguageDefinition(newLang);
     setSourceCode(def.defaultTemplate);
+    setLastSubmissionId(null);
+    setDiagnosis(null);
     setExecutionResult({
       status: "idle",
       stdout: "",
@@ -46,6 +53,8 @@ export const IDEContainer: React.FC = () => {
   const handleResetTemplate = () => {
     const def = getLanguageDefinition(language);
     setSourceCode(def.defaultTemplate);
+    setLastSubmissionId(null);
+    setDiagnosis(null);
   };
 
   // Execute Code
@@ -73,13 +82,13 @@ export const IDEContainer: React.FC = () => {
         if (response.status === 401) {
           setErrorMessage("You must be logged in to execute code. Please sign in to continue.");
         } else {
-          setErrorMessage(data.error || "An error occurred during execution.");
+          setErrorMessage(data.error?.message || data.error || "An error occurred during execution.");
         }
 
         setExecutionResult({
           status: "system_error",
           stdout: "",
-          stderr: data.error || "Failed to execute code.",
+          stderr: data.error?.message || data.error || "Failed to execute code.",
           exitCode: 1,
           durationMs: null,
           memoryKb: null,
@@ -89,6 +98,7 @@ export const IDEContainer: React.FC = () => {
 
       // Successful execution response from boundary
       const res = data.data;
+      setLastSubmissionId(res.submissionId);
       setExecutionResult({
         status: res.status,
         stdout: res.stdout || "",
@@ -97,6 +107,9 @@ export const IDEContainer: React.FC = () => {
         durationMs: res.executionDurationMs,
         memoryKb: res.memoryUsageKb,
       });
+
+      // If CodeDoctor is enabled, automatically trigger diagnosis or make it available
+      setDiagnosis(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Network error occurred.";
       setErrorMessage(msg);
@@ -113,6 +126,38 @@ export const IDEContainer: React.FC = () => {
     }
   }, [isRunning, language, sourceCode, stdin]);
 
+  // Request CodeDoctor Diagnosis
+  const handleDiagnose = useCallback(async () => {
+    if (!lastSubmissionId || isDiagnosing) return;
+    setIsDiagnosing(true);
+    setErrorMessage(null);
+
+    try {
+      const response = await fetch("/api/diagnosis", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          submissionId: lastSubmissionId,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        setErrorMessage(data.error?.message || data.error || "Failed to generate diagnosis.");
+        return;
+      }
+
+      setDiagnosis(data.data);
+    } catch (err) {
+      setErrorMessage(err instanceof Error ? err.message : "Network error generating diagnosis.");
+    } finally {
+      setIsDiagnosing(false);
+    }
+  }, [lastSubmissionId, isDiagnosing]);
+
   return (
     <div className="flex flex-col w-full gap-4 max-w-6xl mx-auto">
       {/* Top Toolbar: Language Selector, CodeDoctor Toggle, Run Action */}
@@ -121,21 +166,43 @@ export const IDEContainer: React.FC = () => {
           <LanguageSelector
             selectedLanguage={language}
             onSelectLanguage={handleSelectLanguage}
-            disabled={isRunning}
+            disabled={isRunning || isDiagnosing}
           />
           <div className="hidden sm:block h-6 w-px bg-slate-800" />
           <CodeDoctorToggle
             enabled={codeDoctorEnabled}
             onToggle={setCodeDoctorEnabled}
-            disabled={isRunning}
+            disabled={isRunning || isDiagnosing}
           />
         </div>
 
         <div className="flex items-center gap-3">
+          {codeDoctorEnabled && lastSubmissionId && (
+            <button
+              type="button"
+              onClick={handleDiagnose}
+              disabled={isDiagnosing || isRunning}
+              aria-label="Diagnose code with AI"
+              className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white font-bold text-xs sm:text-sm rounded-xl shadow-lg shadow-cyan-950/40 transition transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none cursor-pointer"
+            >
+              {isDiagnosing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Diagnosing...</span>
+                </>
+              ) : (
+                <>
+                  <Stethoscope className="w-4 h-4" />
+                  <span>Diagnose with CodeDoctor</span>
+                </>
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleRunCode}
-            disabled={isRunning || !sourceCode.trim()}
+            disabled={isRunning || isDiagnosing || !sourceCode.trim()}
             aria-label="Run program"
             className="flex items-center gap-2 px-5 py-2 bg-gradient-to-r from-cyan-500 to-sky-500 hover:from-cyan-400 hover:to-sky-400 text-slate-950 font-bold text-sm rounded-xl shadow-lg shadow-cyan-500/20 transition transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none cursor-pointer"
           >
@@ -154,7 +221,7 @@ export const IDEContainer: React.FC = () => {
         </div>
       </div>
 
-      {/* Unauthenticated / Execution Error Banner */}
+      {/* Error Banner */}
       {errorMessage && (
         <div className="flex items-center gap-2 p-3 bg-amber-950/40 border border-amber-800/60 rounded-xl text-xs text-amber-300">
           <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
@@ -163,15 +230,20 @@ export const IDEContainer: React.FC = () => {
       )}
 
       {/* CodeDoctor AI Notice Banner when toggle is ON */}
-      {codeDoctorEnabled && (
-        <div className="flex items-center justify-between gap-2 px-4 py-2 bg-cyan-950/40 border border-cyan-500/30 rounded-xl text-xs text-cyan-300 animate-fadeIn">
+      {codeDoctorEnabled && !diagnosis && (
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5 bg-cyan-950/40 border border-cyan-500/30 rounded-xl text-xs text-cyan-300 animate-fadeIn">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-cyan-400" />
+            <Sparkles className="w-4 h-4 text-cyan-400" />
             <span>
-              <strong>CodeDoctor AI Mode Active (UI Preview):</strong> AI root-cause diagnosis and progressive hints will activate in future phases.
+              <strong>CodeDoctor AI Mode Active:</strong> Run your code and click &quot;Diagnose with CodeDoctor&quot; to receive structured root-cause analysis, concept explanations, and misconception detection.
             </span>
           </div>
         </div>
+      )}
+
+      {/* CodeDoctor Diagnosis Output Card */}
+      {codeDoctorEnabled && diagnosis && (
+        <DiagnosisCard diagnosis={diagnosis} />
       )}
 
       {/* Main Workspace Layout */}
@@ -183,7 +255,7 @@ export const IDEContainer: React.FC = () => {
           onRun={handleRunCode}
           onResetTemplate={handleResetTemplate}
           language={language}
-          readOnly={isRunning}
+          readOnly={isRunning || isDiagnosing}
         />
 
         {/* Input / Output Console */}

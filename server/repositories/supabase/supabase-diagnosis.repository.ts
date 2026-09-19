@@ -1,8 +1,21 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IDiagnosisRepository } from "@/server/repositories/diagnosis.repository";
-import type { Diagnosis, BugCategory, DiagnosisSeverity, CodeHealthReport } from "@/types/diagnosis";
+import type {
+  Diagnosis,
+  BugCategory,
+  DiagnosisSeverity,
+  CodeHealthReport,
+  MisconceptionDetails,
+  DiagnosisEvidence,
+} from "@/types/diagnosis";
 import type { Hint, HintLevel } from "@/types/hint";
 import { AppError } from "@/server/errors";
+
+export interface DatabaseDiagnosisPayload {
+  healthReport?: CodeHealthReport;
+  misconception?: MisconceptionDetails;
+  evidence?: DiagnosisEvidence[];
+}
 
 export interface DatabaseDiagnosisRow {
   id: string;
@@ -14,7 +27,7 @@ export interface DatabaseDiagnosisRow {
   concept: string;
   explanation: string;
   confidence: number;
-  health_report: CodeHealthReport | null;
+  health_report: DatabaseDiagnosisPayload | CodeHealthReport | null;
   created_at: string;
 }
 
@@ -29,6 +42,23 @@ export interface DatabaseHintRow {
 }
 
 export function mapDiagnosisRowToDomain(row: DatabaseDiagnosisRow): Diagnosis {
+  const payload = row.health_report as DatabaseDiagnosisPayload | null;
+
+  // Extract healthReport, misconception, and evidence cleanly
+  let healthReport: CodeHealthReport | undefined;
+  let misconception: MisconceptionDetails | undefined;
+  let evidence: DiagnosisEvidence[] | undefined;
+
+  if (payload) {
+    if ("readabilityScore" in payload) {
+      healthReport = payload as unknown as CodeHealthReport;
+    } else {
+      healthReport = payload.healthReport;
+      misconception = payload.misconception;
+      evidence = payload.evidence;
+    }
+  }
+
   return {
     id: row.id,
     submissionId: row.submission_id,
@@ -39,7 +69,9 @@ export function mapDiagnosisRowToDomain(row: DatabaseDiagnosisRow): Diagnosis {
     underlyingConcept: row.concept,
     explanation: row.explanation,
     confidence: row.confidence,
-    healthReport: row.health_report || undefined,
+    misconception,
+    evidence,
+    healthReport,
     createdAt: new Date(row.created_at),
   };
 }
@@ -90,6 +122,13 @@ export class SupabaseDiagnosisRepository implements IDiagnosisRepository {
   }
 
   async create(diagnosis: Omit<Diagnosis, "id" | "createdAt">): Promise<Diagnosis> {
+    // Encapsulate structured diagnosis extensions in JSONB column
+    const healthPayload: DatabaseDiagnosisPayload = {
+      healthReport: diagnosis.healthReport,
+      misconception: diagnosis.misconception,
+      evidence: diagnosis.evidence,
+    };
+
     const { data, error } = await this.supabase
       .from("diagnoses")
       .insert({
@@ -101,7 +140,7 @@ export class SupabaseDiagnosisRepository implements IDiagnosisRepository {
         concept: diagnosis.underlyingConcept,
         explanation: diagnosis.explanation,
         confidence: diagnosis.confidence,
-        health_report: diagnosis.healthReport || null,
+        health_report: healthPayload,
       })
       .select("*")
       .single();

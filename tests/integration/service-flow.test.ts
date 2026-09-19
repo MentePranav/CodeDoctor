@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { DoctorService, type IAIDiagnosticEngine } from "@/server/services/doctor.service";
+import { DoctorService } from "@/server/services/doctor.service";
+import type { IDiagnosticianProvider, DiagnosticianInput } from "@/lib/ai";
 import { LearningService } from "@/server/services/learning.service";
 import type {
   IDiagnosisRepository,
@@ -11,7 +12,7 @@ import type { Submission } from "@/types/submission";
 import type { Diagnosis } from "@/types/diagnosis";
 import type { Hint } from "@/types/hint";
 import type { TopicMastery } from "@/types/learning";
-import type { AIDiagnosisResponseInput } from "@/lib/validation";
+import type { AIDiagnosisResponse } from "@/lib/validation";
 
 class MockSubmissionRepo implements ISubmissionRepository {
   public data = new Map<string, Submission>();
@@ -20,7 +21,11 @@ class MockSubmissionRepo implements ISubmissionRepository {
     return s && s.userId === userId ? s : null;
   }
   async findByUserId(userId: string): Promise<Submission[]> {
-    return Array.from(this.data.values()).filter((s) => s.userId === userId);
+    const sArray: Submission[] = [];
+    this.data.forEach((s) => {
+      if (s.userId === userId) sArray.push(s);
+    });
+    return sArray;
   }
   async create(sub: Omit<Submission, "id" | "createdAt">): Promise<Submission> {
     const s: Submission = { ...sub, id: "sub_1", createdAt: new Date() };
@@ -41,11 +46,12 @@ class MockDiagnosisRepo implements IDiagnosisRepository {
     return d && d.userId === userId ? d : null;
   }
   async findBySubmissionId(submissionId: string, userId: string): Promise<Diagnosis | null> {
-    return (
-      Array.from(this.diagnoses.values()).find(
-        (d) => d.submissionId === submissionId && d.userId === userId
-      ) || null
-    );
+    for (const d of this.diagnoses.values()) {
+      if (d.submissionId === submissionId && d.userId === userId) {
+        return d;
+      }
+    }
+    return null;
   }
   async create(diagnosis: Omit<Diagnosis, "id" | "createdAt">): Promise<Diagnosis> {
     const d: Diagnosis = { ...diagnosis, id: "diag_1", createdAt: new Date() };
@@ -79,8 +85,8 @@ class MockMasteryRepo implements IMasteryRepository {
   }
 }
 
-class MockAIEngine implements IAIDiagnosticEngine {
-  async analyze(): Promise<AIDiagnosisResponseInput> {
+class MockAIEngine implements IDiagnosticianProvider {
+  async diagnose(_input: DiagnosticianInput): Promise<AIDiagnosisResponse> {
     return {
       bugCategory: "syntax_error",
       severity: "critical",
@@ -88,6 +94,19 @@ class MockAIEngine implements IAIDiagnosticEngine {
       underlyingConcept: "python-syntax",
       explanation: "In Python, control flow statements such as `if` require a trailing colon.",
       confidence: 0.99,
+      misconception: {
+        detected: true,
+        concept: "python-syntax-colon",
+        confidence: 0.95,
+        explanation: "Student forgot Python requires colons for blocks",
+      },
+      evidence: [
+        {
+          type: "compiler_error",
+          message: "SyntaxError: expected ':'",
+          location: { line: 1 },
+        },
+      ],
     };
   }
 }

@@ -29,6 +29,23 @@ export interface CodeHealthReport {
   improvementAreas: string[];
 }
 
+export interface MisconceptionDetails {
+  detected: boolean;
+  concept: string;
+  confidence: number; // 0.0 - 1.0
+  explanation?: string;
+  relatedConcepts?: string[];
+}
+
+export interface DiagnosisEvidence {
+  type: "compiler_error" | "runtime_error" | "source_pattern" | "execution_output" | "user_input";
+  message: string;
+  location?: {
+    line?: number;
+    column?: number;
+  };
+}
+
 export interface Diagnosis {
   /** Unique primary identifier for this diagnosis */
   id: string;
@@ -42,12 +59,16 @@ export interface Diagnosis {
   severity: DiagnosisSeverity;
   /** Core root cause description */
   rootCause: string;
-  /** Foundational computer science or language concept (e.g., 'recursion-base-case', 'array-indexing') */
+  /** Foundational computer science or language concept (e.g., 'recursion-base-case', 'pointers-and-addresses') */
   underlyingConcept: string;
   /** Pedagogical explanation guiding the student without giving away the direct answer */
   explanation: string;
   /** Model confidence score between 0.0 and 1.0 */
   confidence: number;
+  /** Detected student mental model gap or misconception */
+  misconception?: MisconceptionDetails;
+  /** Observable evidence grounded in source code or execution diagnostics */
+  evidence?: DiagnosisEvidence[];
   /** Optional code health report evaluation */
   healthReport?: CodeHealthReport;
   /** Creation timestamp */

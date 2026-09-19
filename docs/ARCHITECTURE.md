@@ -249,4 +249,45 @@ graph TD
 3. **Pluggable Backend**: The `IExecutionBackend` interface allows dropping in the future containerized execution runner without changing the API contract or domain service orchestration.
 4. **Output Limits**: Server-side output truncation (`EXECUTION_CONSTRAINTS.MAX_OUTPUT_LENGTH`) protects the persistence tier and client from denial-of-service via log flooding.
 
+---
+
+## 9. AI Diagnostician Architecture & Untrusted AI Boundary (Phase 5)
+
+The AI Diagnostician delivers structured pedagogical root-cause analyses while enforcing a strict trust boundary between external AI engines and internal persistence/authorization systems.
+
+```mermaid
+graph TD
+    Client[CodeDoctor IDE / Client UI] -->|POST /api/diagnosis { submissionId }| APIRoute[Diagnosis API Handler]
+    APIRoute -->|Verify Session| Auth[getAuthenticatedContext]
+    APIRoute -->|Validate UUID| Schema[diagnoseRequestSchema]
+    APIRoute -->|Dispatch authContext & submissionId| Service[DoctorService]
+
+    subgraph Service & Authorization Boundary
+        Service -->|Load Submission for userId| SubRepo[SubmissionRepository]
+        SubRepo -->|Verify Owner Invariant| Policy[AuthorizationPolicy]
+        Service -->|Check Existing Diagnosis| DiagRepo[DiagnosisRepository]
+        Service -->|Build Sanitized DiagnosticianInput| PromptEngine[Prompt & Delimiter Engine]
+    end
+
+    subgraph Untrusted AI Boundary
+        PromptEngine -->|Quarantined Code as Data| Provider[IDiagnosticianProvider]
+        Provider -.->|Active Provider| Gemini[GeminiDiagnosticianProvider / External LLM]
+        Provider -.->|Dev / Test Mode| Mock[MockDiagnosticianProvider / Deterministic Analysis]
+        Provider -->|Raw Untrusted AI Output| SchemaValidator[aiDiagnosisResponseSchema\n(Strict Zod Quarantine)]
+    end
+
+    SchemaValidator -->|Validated Output| Service
+    Service -->|Persist with verified userId| DiagRepo
+    DiagRepo -->|PostgreSQL + RLS| Supabase[(PostgreSQL / Supabase)]
+    Service -->|Sanitized Diagnosis DTO| APIRoute
+    APIRoute -->|JSON Response| Client
+```
+
+### 9.1 AI Diagnostic Invariants
+1. **AI as Untrusted Component**: Raw LLM output is never trusted, executed, or persisted without passing runtime schema validation (`aiDiagnosisResponseSchema`).
+2. **Deterministic Ownership Binding**: The AI engine never determines or handles user identity. The backend derives `userId` strictly from `getAuthenticatedContext()`.
+3. **Prompt-Injection Defense**: Student code is isolated within explicit boundary delimiters (`--- BEGIN UNTRUSTED STUDENT SOURCE CODE ---`) and treated strictly as data to be analyzed.
+4. **Pedagogical Misconception Modeling**: Identifies mental model gaps (such as variable values vs memory addresses) with bounded confidence scores (0.0 to 1.0).
+
+
 
