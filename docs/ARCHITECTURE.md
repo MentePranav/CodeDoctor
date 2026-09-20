@@ -448,8 +448,52 @@ graph TD
    - Selections exceeding bounds are rejected cleanly with validation errors.
 3. **Multi-Tier Identity Derivation**: User identity is derived strictly from server-side cryptographic session cookies (`getAuthenticatedContext()`). Client-supplied user IDs are completely ignored.
 4. **Controlled Depth Levels**: Default queries return `"concise"` explanations. Learners can click "Explain More" to retrieve an expanded `"deep"` conceptual breakdown without opening an unconstrained chat session.
-5. **Privacy-Preserving Telemetry**: Usage events (`TeachEvent`) record only metadata (language, length, timestamp, detail level) and NEVER log raw student source code to server logs.
+5. **Privacy-Preserving Telemetry**: Usage events (`TeachEvent`) record only operational metadata (language, length, timestamp, detail level) and NEVER log raw student source code to server logs.
 6. **Honest AI Disclaimer**: Teach Me This provides an AI-generated pedagogical explanation and is not a formal mathematical proof or guarantee of absolute correctness.
+
+---
+
+## 13. Student Knowledge Model & Deterministic Mastery Engine (Phase 9)
+
+The Student Knowledge Model provides a server-controlled, deterministic representation of a learner's conceptual understanding across curriculum topics without relying on arbitrary LLM-generated scores or naive binary pass/fail grading.
+
+```mermaid
+graph TD
+    subgraph Learning Activity & Evidence Sources
+        Solve[Code Submission Outcome] -->|Independent / Assisted / Revealed / Failed| Ingestion[Learning Event Verification]
+        Hints[Hint Request Sequence] -->|Hint 1-4 Tier Tracking| Ingestion
+        Solution[Solution Reveal Event] -->|Level 5 Solution Unlocked| Ingestion
+    end
+
+    subgraph Service & Persistence Layer
+        Ingestion -->|Record Verified Event| EventRepo[LearningEventRepository\n(learning_events Table, RLS)]
+        EventRepo -->|Query Historical Chronology| Engine[Deterministic Mastery Engine\n(lib/learning/model.ts)]
+    end
+
+    subgraph Deterministic Mastery Formulation
+        Engine -->|Apply Evidence Weights\n- Indep: +1.0\n- H1: +0.70, H2: +0.50\n- H3: +0.35, H4: +0.20\n- Solution: +0.05\n- Failure: -0.35| Weigher[Recency-Decayed Evidence Weighting]
+        Weigher -->|Laplace Prior Baseline (B=1.0)| MathCalc[P / (P + N + B)\nBounded: 0.0 to 1.0]
+        MathCalc -->|Classify Evidence Volume| Confidence[Confidence / Evidence Sufficiency\n(Low, Moderate, High)]
+        MathCalc -->|Compute Trend Delta| Trend[Recent Trend\n(Improving, Stable, Declining)]
+        MathCalc -->|Generate Deterministic Narrative| Narrative[MasteryExplanation]
+    end
+
+    MathCalc -->|Persist Cached State| MasteryRepo[TopicMasteryRepository\n(topic_mastery Table, RLS)]
+    TopicRepo[TopicRepository\n(topics + topic_prerequisites)] -->|Prerequisite Graph DAG| Service[StudentKnowledgeService]
+    MasteryRepo -->|User Masteries| Service
+    Service -->|GET /api/learning/knowledge| ClientUI[StudentKnowledgeView UI]
+```
+
+### 13.1 Core Philosophical & Mathematical Principles
+1. **Eventual Success is NOT Independent Mastery**: Solving a problem independently provides strong positive evidence ($+1.0$). Solving after unlocking Hint 1 ($+0.70$), Hint 2 ($+0.50$), Hint 3 ($+0.35$), or Hint 4 ($+0.20$) demonstrates assisted concept application, while revealing the solution provides negligible independent mastery evidence ($+0.05$).
+2. **Mastery Score $\ne$ Evidence Confidence**:
+   - `masteryScore`: The mathematical proportion of positive to negative recency-weighted evidence ($0.0 \dots 1.0$).
+   - `confidence`: The sufficiency of evidence samples. $0-2$ events is `"low"`, $3-7$ is `"moderate"`, $\ge 8$ is `"high"`.
+3. **Non-Destructive Failure Penalty**: A single failure introduces controlled negative evidence ($-0.35$), providing targeted feedback without erasing high established mastery.
+4. **Recency-Weighted Evidence**: Recent learning attempts carry full $1.0\times$ weight, while older historical attempts decay smoothly to $0.5\times$, allowing struggling students to recover mastery over time.
+5. **Prerequisites as Relational Data**: Topics define prerequisite relationships in `topic_prerequisites` table, forming a directed acyclic graph (DAG) evaluated dynamically at runtime.
+6. **No Client-Supplied Mastery**: The client can never supply mastery percentages or claim independent success; the server derives evidence strictly from authenticated session state and historical hint/solution records.
+
 
 
 

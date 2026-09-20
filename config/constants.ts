@@ -56,3 +56,28 @@ export const TEACH_CONSTRAINTS = {
   /** Maximum length of common mistake explanation (500 characters) */
   MAX_COMMON_MISTAKE_CHARS: 500,
 } as const;
+
+export const MASTERY_CONFIG = {
+  /** Deterministic evidence weights for positive and negative learning events */
+  WEIGHTS: {
+    INDEPENDENT_SUCCESS: 1.0,
+    HINT_1_SUCCESS: 0.7,
+    HINT_2_SUCCESS: 0.5,
+    HINT_3_SUCCESS: 0.35,
+    HINT_4_SUCCESS: 0.2,
+    SOLUTION_REVEAL_SUCCESS: 0.05,
+    FAILURE: 0.35,
+  },
+  /** Laplace-style baseline prior to prevent small-sample overfitting */
+  BASELINE_EVIDENCE: 1.0,
+  /** Minimum recency weight multiplier for oldest events (linear interpolation up to 1.0) */
+  RECENCY_DECAY_MIN: 0.5,
+  /** Thresholds for evidence sufficiency / confidence classification */
+  CONFIDENCE_THRESHOLDS: {
+    LOW_MAX: 2, // 0 to 2 events -> low
+    MODERATE_MAX: 7, // 3 to 7 events -> moderate
+    // 8+ events -> high
+  },
+  /** Benchmark score for a topic to be deemed satisfied / mastered (0.65 = 65%) */
+  MASTERY_THRESHOLD: 0.65,
+} as const;

@@ -1,16 +1,49 @@
 /**
  * CodeDoctor Student Knowledge & Mastery Domain Model
  *
- * Tracks individual concept mastery based on independent vs assisted successes.
+ * Tracks individual concept mastery based on deterministic learning evidence,
+ * independent vs assisted successes, solution reveals, failures, and prerequisite DAGs.
  */
+
+export type EvidenceConfidence = "low" | "moderate" | "high";
+
+export type RecentTrend = "improving" | "stable" | "declining" | "insufficient_data";
+
+export type LearningEventType =
+  | "ATTEMPT"
+  | "INDEPENDENT_SUCCESS"
+  | "ASSISTED_SUCCESS"
+  | "SOLUTION_REVEALED_SUCCESS"
+  | "FAILURE"
+  | "HINT_REQUEST"
+  | "SOLUTION_REVEAL";
 
 export interface TopicConcept {
   id: string;
-  topicSlug: string;
+  slug: string;
   name: string;
   description: string;
-  prerequisites: string[]; // Concept IDs
-  difficultyLevel: "beginner" | "intermediate" | "advanced";
+  category: string;
+  prerequisites: string[]; // Topic/concept IDs
+  difficultyLevel?: "beginner" | "intermediate" | "advanced";
+  createdAt?: Date;
+}
+
+export interface TopicPrerequisite {
+  topicId: string;
+  prerequisiteId: string;
+}
+
+export interface LearningEvent {
+  id: string;
+  userId: string;
+  topicId: string;
+  submissionId?: string | null;
+  diagnosisId?: string | null;
+  eventType: LearningEventType;
+  hintLevel?: number | null; // 1-4 for hints, 5 for solution
+  metadata?: Record<string, unknown> | null;
+  createdAt: Date;
 }
 
 export interface TopicMastery {
@@ -18,7 +51,7 @@ export interface TopicMastery {
   userId: string;
   /** Linked concept or topic identifier */
   conceptId: string;
-  /** Mastery score normalized between 0.0 (novice) and 1.0 (expert) */
+  /** Mastery score normalized between 0.0 (novice) and 1.0 (mastery) */
   masteryScore: number;
   /** Total number of observed attempts/diagnoses for this concept */
   evidenceCount: number;
@@ -26,14 +59,79 @@ export interface TopicMastery {
   independentSuccessCount: number;
   /** Successful fixes completed after unlocking hints */
   assistedSuccessCount: number;
+  /** Number of failed attempts */
+  failureCount?: number;
+  /** Number of times the student revealed the complete solution */
+  solutionRevealCount?: number;
+  /** Evidence confidence level */
+  confidenceLevel?: EvidenceConfidence;
+  /** Recent trend in performance */
+  recentTrend?: RecentTrend;
   /** Timestamp when the student's mastery was last recalculated */
   lastAssessedAt: Date;
 }
 
-export interface LearningPathNode {
-  conceptId: string;
-  conceptName: string;
-  status: "locked" | "available" | "in_progress" | "mastered";
-  currentScore: number;
-  suggestedExercises: string[];
+export interface MasteryExplanation {
+  topicId: string;
+  topicName: string;
+  masteryScore: number;
+  masteryPercentage: number;
+  confidence: EvidenceConfidence;
+  recentTrend: RecentTrend;
+  evidenceCount: number;
+  positiveEvidenceSummary: {
+    independentSuccesses: number;
+    assistedSuccesses: number;
+    solutionAssistedSuccesses: number;
+  };
+  negativeEvidenceSummary: {
+    failures: number;
+  };
+  summary: string;
+}
+
+export interface PrerequisiteStatus {
+  prerequisiteId: string;
+  prerequisiteName: string;
+  isSatisfied: boolean;
+  masteryScore: number;
+}
+
+export interface StudentTopicKnowledge {
+  topicId: string;
+  topicName: string;
+  description: string;
+  category: string;
+  masteryScore: number;
+  masteryPercentage: number;
+  confidence: EvidenceConfidence;
+  evidenceCount: number;
+  independentSuccesses: number;
+  assistedSuccesses: number;
+  solutionReveals: number;
+  failures: number;
+  recentTrend: RecentTrend;
+  prerequisites: PrerequisiteStatus[];
+  isUnlocked: boolean;
+  lastAssessedAt: Date | null;
+  explanation: MasteryExplanation;
+}
+
+export interface StudentKnowledgeSummary {
+  userId: string;
+  totalTopics: number;
+  masteredTopicsCount: number; // Topics with mastery >= 0.70 and confidence != "low"
+  averageMasteryScore: number;
+  overallConfidence: EvidenceConfidence;
+  topics: StudentTopicKnowledge[];
+  lastAssessedAt: Date | null;
+}
+
+export interface RecordLearningEventInput {
+  topicId: string;
+  eventType: LearningEventType;
+  submissionId?: string;
+  diagnosisId?: string;
+  hintLevel?: number;
+  metadata?: Record<string, unknown>;
 }

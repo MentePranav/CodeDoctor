@@ -395,4 +395,32 @@ Solution code returned by the AI provider is treated **strictly as passive textu
 - Telemetry events (`TeachEvent`) record only operational metadata (`language`, `selectedCodeLength`, `detailLevel`, `createdAt`).
 - Student source code is **NEVER** logged to application stdout, disk logs, or database telemetry tables.
 
+---
+
+## 13. Student Knowledge Model & Mastery Engine Security (Phase 9 Baseline)
+
+### 13.1 Strict Prohibition of Client-Controlled Mastery
+- The client cannot supply mastery scores, success percentages, or claim unassisted performance.
+- Any request containing client-supplied fields like `mastery`, `masteryScore`, `independentSuccess`, or `isIndependentSuccess` is immediately rejected with `400 CLIENT_CONTROLLED_MASTERY_FORBIDDEN`.
+- The server determines learning event classifications strictly from authenticated session state and historical hint/solution records.
+
+### 13.2 Cross-Tenant Isolation & Row-Level Security (RLS)
+- All learning events and mastery state records belong strictly to the authenticated user ID (`authContext.userId`).
+- `learning_events` and `topic_mastery` tables enforce PostgreSQL Row-Level Security policies:
+  ```sql
+  CREATE POLICY "learning_events_select_own" ON public.learning_events FOR SELECT USING (auth.uid() = user_id);
+  CREATE POLICY "topic_mastery_select_own" ON public.topic_mastery FOR SELECT USING (auth.uid() = user_id);
+  ```
+- User A cannot view, tamper with, or query User B's mastery records, events, or trend metrics.
+
+### 13.3 Verified Event & Resource Provenance
+- When a learning event references a `submissionId` or `diagnosisId`, `StudentKnowledgeService` queries the corresponding repositories with authenticated `userId` filtering.
+- If the referenced resource does not exist or belongs to another student, the event recording is rejected with `404 NOT_FOUND` or `403 FORBIDDEN`.
+
+### 13.4 AI Independence & Pure Determinism
+- The AI/LLM has zero authority to assign or modify student mastery scores.
+- Mastery scores are calculated strictly through pure mathematical functions (`calculateTopicMasteryFromEvents()`) executed inside the application domain layer.
+- AI diagnostics provide qualitative pedagogical inputs (e.g. root causes, hints), but never directly manipulate database mastery rows.
+
+
 

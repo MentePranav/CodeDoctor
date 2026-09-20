@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IMasteryRepository } from "@/server/repositories/mastery.repository";
-import type { TopicMastery } from "@/types/learning";
+import type { EvidenceConfidence, RecentTrend, TopicMastery } from "@/types/learning";
 import { AppError } from "@/server/errors";
 
 export interface DatabaseTopicMasteryRow {
@@ -10,6 +10,10 @@ export interface DatabaseTopicMasteryRow {
   evidence_count: number;
   independent_success_count: number;
   assisted_success_count: number;
+  failure_count?: number;
+  solution_reveal_count?: number;
+  confidence_level?: string;
+  recent_trend?: string;
   last_assessed_at: string;
   created_at: string;
   updated_at: string;
@@ -23,6 +27,10 @@ export function mapMasteryRowToDomain(row: DatabaseTopicMasteryRow): TopicMaster
     evidenceCount: row.evidence_count,
     independentSuccessCount: row.independent_success_count,
     assistedSuccessCount: row.assisted_success_count,
+    failureCount: row.failure_count ?? 0,
+    solutionRevealCount: row.solution_reveal_count ?? 0,
+    confidenceLevel: (row.confidence_level as EvidenceConfidence) || "low",
+    recentTrend: (row.recent_trend as RecentTrend) || "insufficient_data",
     lastAssessedAt: new Date(row.last_assessed_at),
   };
 }
@@ -70,6 +78,10 @@ export class SupabaseMasteryRepository implements IMasteryRepository {
           evidence_count: mastery.evidenceCount,
           independent_success_count: mastery.independentSuccessCount,
           assisted_success_count: mastery.assistedSuccessCount,
+          failure_count: mastery.failureCount ?? 0,
+          solution_reveal_count: mastery.solutionRevealCount ?? 0,
+          confidence_level: mastery.confidenceLevel ?? "low",
+          recent_trend: mastery.recentTrend ?? "insufficient_data",
           last_assessed_at: mastery.lastAssessedAt.toISOString(),
         },
         { onConflict: "user_id,topic_id" }
