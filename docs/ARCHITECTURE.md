@@ -591,6 +591,43 @@ flowchart TD
 9. **Historical Mastery Timeline**: Stepwise calculation of topic mastery at each event timestamp using Phase 9's Laplace-smoothed calculation.
 10. **Recurring Misconceptions**: Frequency-ranked aggregation of structured `bugCategory` and `underlyingConcept` occurrences across diagnoses.
 
+---
+
+## 16. Secure Code Execution Sandbox Architecture (Phase 12)
+
+### 16.1 Execution Flow & Isolation Model
+Untrusted C source code submitted by students is executed strictly inside disposable, hardened Linux containers. The Next.js / Node.js web server process **never** compiles or executes student code directly on the host system.
+
+```mermaid
+flowchart TD
+    Browser[Student Browser] -->|POST /api/execution/run| API[Authenticated Execution API]
+    API -->|Validates C Source & Stdin Limits| Service[ExecutionService]
+    Service -->|Acquires Concurrency Slot| Guard[ConcurrencyGuard (Max 5 Global / 2 User)]
+    Guard --> Backend[DockerSandboxExecutionBackend]
+    
+    subgraph Container Sandbox Boundary (Alpine Linux / GCC)
+        Backend -->|Pipes Source over stdin stream| Container[Disposable Docker Container\nUID: 10001 (sandbox)\n--read-only root\n--network none\n--cap-drop ALL\n--security-opt no-new-privileges\n--memory 256m\n--cpus 1.0\n--pids-limit 32\n--tmpfs /workspace:64m]
+        Container --> GCC[gcc -O2 main.c -o main\n(Compile Timeout: 3s)]
+        GCC -->|On Compile Success| Binary[./main < stdin\n(Runtime Timeout: 3s)]
+    end
+    
+    Binary --> OutputCap[Bounded Output Capture (Max 10k Chars)]
+    OutputCap --> CleanUp[Container Cleanup: docker rm -f]
+    CleanUp --> DB[(Update Submissions in DB)]
+    DB --> Response[Sanitized ExecutionResultDTO]
+```
+
+### 16.2 Defense-in-Depth Container Controls
+1. **Unprivileged User**: Runs as `sandbox:sandbox` (UID 10001, GID 10001). Root access is strictly prohibited.
+2. **Read-Only Root Filesystem**: `--read-only` prevents mutations to system binaries or libraries.
+3. **Ephemeral tmpfs Workspaces**: Code is compiled and run in isolated in-memory filesystems (`--tmpfs /workspace:rw,nosuid,size=64m`), wiped immediately on container exit.
+4. **Network Disabled**: `--network none` completely blocks ingress and egress sockets.
+5. **Resource Quotas**: Hard memory limit ($256\text{MB}$), CPU quota ($1.0\text{ CPU}$), and PID limit ($32\text{ processes}$) prevent fork bombs and CPU starvation.
+6. **Dual Timeouts**: Independent $3\text{s}$ compilation timeout and $3\text{s}$ execution timeout with forceful container destruction.
+7. **Zero Host Secrets**: No environment variables or host paths are mounted or exposed.
+8. **Unavailable Fallback**: When container runtimes are unavailable in the host environment (e.g., Windows development without Docker), `UnavailableSandboxBackend` safely rejects runs without falling back to host execution.
+
+
 
 
 

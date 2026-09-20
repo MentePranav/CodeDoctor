@@ -464,6 +464,38 @@ Solution code returned by the AI provider is treated **strictly as passive textu
 - Progress responses exclude raw source code, secrets, API tokens, internal database IDs of other tenants, and unnecessary raw system traces.
 - Misconceptions aggregate structured bug categories and concepts without exposing other users' source snippets.
 
+---
+
+## 16. Secure Code Execution Sandbox Security & Threat Model (Phase 12 Baseline)
+
+### 16.1 Non-Negotiable Zero Host Execution Invariant
+- Untrusted user code is **NEVER** executed inside the Next.js process, API process, host shell, or developer's Windows OS.
+- Prohibited primitives across all production paths: `eval()`, `new Function()`, `child_process.exec(userCode)`, `shell: true`, `powershell.exe`, `cmd.exe`, or host `gcc`.
+- If container runtime infrastructure (Docker) is absent or unreachable, the system fails closed with `UnavailableSandboxBackend` returning `system_error` rather than falling back to host execution.
+
+### 16.2 Container Defense-in-Depth Policies
+| Security Control | Implementation Configuration | Threat Mitigated |
+|---|---|---|
+| **Non-Root Execution** | `--user 10001:10001` (sandbox) | Root privilege escalation inside container |
+| **Read-Only Root FS** | `--read-only` | Tampering with system binaries, compilers, or shared libraries |
+| **Network Isolation** | `--network none` | Reverse shells, data exfiltration, SSRF attacks |
+| **Dropped Capabilities** | `--cap-drop ALL` | Kernel exploit primitives (`CAP_SYS_ADMIN`, `CAP_NET_RAW`) |
+| **Privilege Escalation** | `--security-opt no-new-privileges` | `setuid` / `setgid` privilege escalation |
+| **Memory Limitation** | `--memory 256m --memory-swap 256m` | Host memory exhaustion and OOM thrashing |
+| **CPU Limitation** | `--cpus 1.0` | CPU starvation and infinite compute loops |
+| **Process/PID Limits** | `--pids-limit 32` | Fork-bomb attacks (`while(1) fork()`) |
+| **Dual Timeouts** | Compile ($3\text{s}$), Runtime ($3\text{s}$) | Unbounded execution and hung processes |
+| **Ephemeral Filesystem** | `--tmpfs /workspace:64m --tmpfs /tmp:16m` | Disk exhaustion and cross-execution persistence |
+| **No Host Mounts** | Zero volume mounts; source piped via stream | Host filesystem access, `.env` leakage, Docker socket compromise |
+| **Output Bounding** | Max $10,000$ characters truncated | Stdout buffer flooding and memory exhaustion |
+| **Concurrency Throttling** | Max $5$ global, max $2$ per user | Concurrent container exhaustion / DoS |
+
+### 16.3 Secret Isolation & AI Boundary
+- Docker execution containers receive zero environment variables from the host (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `DATABASE_URL` are completely absent).
+- Execution containers have no network access and cannot reach the Supabase PostgreSQL database or Gemini APIs.
+- The AI diagnostician and learning path engine remain isolated from the execution container supervisor.
+
+
 
 
 

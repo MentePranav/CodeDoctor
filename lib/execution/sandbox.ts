@@ -3,24 +3,18 @@
  *
  * CRITICAL SECURITY INVARIANT:
  * Arbitrary user-submitted code MUST NEVER be executed inside the Next.js / Node.js
- * web application process.
+ * web application process or directly on the host OS.
  *
- * All code execution is offloaded to an isolated boundary. In Phase 4, a safe
- * deterministic PlaceholderExecutionBackend is used to verify the request/response
- * pipeline without executing untrusted code on the host application server.
- *
- * Future Sandbox Requirements:
- * - Read-only root filesystem
- * - Non-root execution user
- * - No network egress
- * - Hard CPU time limits (cgroups)
- * - Memory caps (e.g. 256MB)
- * - PIDs / process limit (fork-bomb prevention)
- * - Ephemeral disposable workspace
+ * All code execution is strictly offloaded to an isolated boundary.
  */
 
 import type { ExecutionStatus, SupportedLanguage } from "@/types/submission";
 import { EXECUTION_CONSTRAINTS } from "@/config/constants";
+import {
+  DockerSandboxExecutionBackend,
+  UnavailableSandboxBackend,
+  checkDockerAvailability,
+} from "./docker-sandbox";
 
 export interface ExecutionRequest {
   language: SupportedLanguage;
@@ -52,22 +46,15 @@ export interface IExecutionService {
 
 /**
  * Phase 4 Safe Placeholder Backend
- *
- * Explicitly and honestly reports that code execution backend is not configured in Phase 4.
- * Guarantees that:
- * 1. NO user code is passed to eval, new Function, child_process, or system shells.
- * 2. NO fake program output is returned.
- * 3. Output size limits are strictly respected.
  */
 export class PlaceholderExecutionBackend implements IExecutionBackend {
   async execute(request: ExecutionRequest): Promise<ExecutionResponse> {
     const rawStderr =
-      `Code execution backend is not configured in Phase 4.\n` +
+      `Code execution backend is not configured.\n` +
       `Language: ${request.language}\n` +
       `Arbitrary code execution is prohibited on the application server.\n` +
-      `Hardened container execution will be activated in the dedicated sandbox phase.`;
+      `Hardened container execution will be activated when Docker is available.`;
 
-    // Enforce output truncation limit
     const truncatedStderr =
       rawStderr.length > EXECUTION_CONSTRAINTS.MAX_OUTPUT_LENGTH
         ? rawStderr.slice(0, EXECUTION_CONSTRAINTS.MAX_OUTPUT_LENGTH) + "\n...[output truncated]"
@@ -82,4 +69,13 @@ export class PlaceholderExecutionBackend implements IExecutionBackend {
       memoryKb: 0,
     };
   }
+}
+
+export { DockerSandboxExecutionBackend, UnavailableSandboxBackend, checkDockerAvailability };
+
+/**
+ * Default factory retrieving the appropriate execution backend.
+ */
+export function getExecutionBackend(): IExecutionBackend {
+  return new DockerSandboxExecutionBackend();
 }
