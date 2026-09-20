@@ -627,6 +627,37 @@ flowchart TD
 7. **Zero Host Secrets**: No environment variables or host paths are mounted or exposed.
 8. **Unavailable Fallback**: When container runtimes are unavailable in the host environment (e.g., Windows development without Docker), `UnavailableSandboxBackend` safely rejects runs without falling back to host execution.
 
+---
+
+## 17. Security Center & Verification Registry Architecture (Phase 13)
+
+### 17.1 Real-Time Posture Transparency
+Phase 13 introduces the **Security Center** (`/security`) and domain-level status registry (`lib/security/status-registry.ts`) to provide full transparency into CodeDoctor's verified security controls, environment boundaries, and defense-in-depth posture.
+
+```mermaid
+flowchart TD
+    Browser[Security Center UI /security] -->|GET /api/security/status| Route[API Route /api/security/status]
+    Route --> Registry[lib/security/status-registry.ts]
+    
+    subgraph Status Registry Domain Layer
+        Registry --> Controls[20 Registered Security Controls across 6 Categories]
+        Registry --> Levels[Explicit Verification Levels:\nLIVE_VERIFIED, CONFIG_VERIFIED, STATICALLY_VERIFIED, NOT_VERIFIED, BLOCKED]
+        Registry --> Limits[Environment Boundaries:\nWindows Dev Machine: Docker Sandbox BLOCKED (Fail-Closed)\nRemote Supabase: NOT_CONFIGURED (Skipped)]
+        Registry --> Summary[Summary Metrics:\nPass, Configured, Blocked, Not Verified, Warnings]
+    end
+    
+    Registry --> Sanitize[Sanitized SecurityCenterState (0 Secrets/Credentials)]
+    Sanitize --> Route
+    Route --> View[SecurityCenterView Interactive Component]
+```
+
+### 17.2 Core Architectural Invariants
+1. **Never Claim 100% Security**: Status descriptions use precise, objective classifications (`LIVE_VERIFIED`, `CONFIG_VERIFIED`, `STATICALLY_VERIFIED`, `NOT_VERIFIED`, `BLOCKED`).
+2. **Environment Boundary Honesty**: Windows local development without Docker is prominently labeled as `BLOCKED` (with fail-closed mitigation); remote Supabase integration tests are labeled as `SKIPPED` / `NOT_CONFIGURED`.
+3. **Zero Secrets in State**: `GET /api/security/status` returns sanitized status envelopes with zero API keys, JWTs, database URLs, or internal tokens.
+4. **Adversarial Audit Matrix**: Documented in `docs/SECURITY_AUDIT.md` and verified by `tests/security/full-adversarial-audit.test.ts`.
+
+
 
 
 

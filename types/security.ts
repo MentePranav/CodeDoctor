@@ -1,5 +1,8 @@
 /**
  * CodeDoctor Security & Isolation Types
+ *
+ * Defines domain models for security principals, audit events, sanitized error envelopes,
+ * and the Phase 13 Security Center status registry.
  */
 
 export interface SecurityPrincipal {
@@ -37,4 +40,72 @@ export interface SanitizedErrorResponse {
     requestId: string;
     details?: unknown;
   };
+}
+
+/**
+ * Verification levels indicating the depth of validation for a security control.
+ *
+ * Crucial Rule: A control being IMPLEMENTED does NOT mean it is LIVE_VERIFIED.
+ */
+export type VerificationLevel =
+  | "IMPLEMENTED"
+  | "STATICALLY_VERIFIED"
+  | "CONFIG_VERIFIED"
+  | "LIVE_VERIFIED"
+  | "NOT_VERIFIED"
+  | "BLOCKED";
+
+export type SecurityControlCategory =
+  | "account_security"
+  | "data_isolation"
+  | "execution_sandbox"
+  | "api_security"
+  | "ai_boundary"
+  | "infrastructure";
+
+export type SecurityControlStatus =
+  | "PASS"
+  | "CONFIGURED"
+  | "NOT_VERIFIED"
+  | "BLOCKED"
+  | "WARNING";
+
+export interface SecurityControlItem {
+  id: string;
+  category: SecurityControlCategory;
+  name: string;
+  status: SecurityControlStatus;
+  verificationLevel: VerificationLevel;
+  description: string;
+  notes?: string;
+  lastChecked: string;
+}
+
+export interface EnvironmentLimitation {
+  id: string;
+  name: string;
+  status: "BLOCKED" | "NOT_CONFIGURED";
+  impact: string;
+  mitigation: string;
+}
+
+export interface SecurityCenterSummary {
+  total: number;
+  pass: number;
+  configured: number;
+  blocked: number;
+  notVerified: number;
+  warning: number;
+}
+
+export interface SecurityCenterState {
+  generatedAt: string;
+  environment: {
+    platform: string;
+    isDockerAvailable: boolean;
+    isRemoteSupabaseConfigured: boolean;
+  };
+  limitations: EnvironmentLimitation[];
+  controls: SecurityControlItem[];
+  summary: SecurityCenterSummary;
 }
