@@ -5,4 +5,5 @@ export * from "./hint.service";
 export * from "./code-health.service";
 export * from "./learning.service";
 export * from "./student-knowledge.service";
+export * from "./learning-path.service";
 export * from "./teach.service";

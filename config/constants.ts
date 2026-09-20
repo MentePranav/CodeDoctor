@@ -81,3 +81,23 @@ export const MASTERY_CONFIG = {
   /** Benchmark score for a topic to be deemed satisfied / mastered (0.65 = 65%) */
   MASTERY_THRESHOLD: 0.65,
 } as const;
+
+export const LEARNING_PATH_CONFIG = {
+  /** Maximum number of primary recommended topics to display */
+  MAX_RECOMMENDED_TOPICS: 4,
+  /** Multi-signal priority scoring weights */
+  WEIGHTS: {
+    /** Weakness signal: Distance below mastery benchmark (0.65 - masteryScore) */
+    WEAKNESS: 0.4,
+    /** Prerequisite readiness boost: Awarded when all prerequisites are mastered */
+    PREREQUISITE_READINESS: 0.25,
+    /** Trend bonus for declining performance requiring urgent intervention */
+    TREND_DECLINING: 0.15,
+    /** Trend bonus for active positive momentum */
+    TREND_IMPROVING: 0.05,
+    /** Confidence boost: Higher priority when evidence confirms genuine struggles */
+    CONFIRMED_STRUGGLE: 0.1,
+    /** Continuation affinity: Boost for actively attempted in-progress topics */
+    CONTINUATION: 0.05,
+  },
+} as const;

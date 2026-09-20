@@ -120,7 +120,7 @@ export interface StudentTopicKnowledge {
 export interface StudentKnowledgeSummary {
   userId: string;
   totalTopics: number;
-  masteredTopicsCount: number; // Topics with mastery >= 0.70 and confidence != "low"
+  masteredTopicsCount: number;
   averageMasteryScore: number;
   overallConfidence: EvidenceConfidence;
   topics: StudentTopicKnowledge[];
@@ -134,4 +134,34 @@ export interface RecordLearningEventInput {
   diagnosisId?: string;
   hintLevel?: number;
   metadata?: Record<string, unknown>;
+}
+
+export type LearningPathItemStatus =
+  | "recommended"
+  | "in_progress"
+  | "blocked"
+  | "mastered";
+
+export interface LearningPathItem {
+  topicId: string;
+  topicName: string;
+  category: string;
+  priority: number; // Normalized priority score (0.0 to 1.0)
+  reasons: string[];
+  masteryScore: number;
+  masteryPercentage: number;
+  confidence: EvidenceConfidence;
+  recentTrend: RecentTrend;
+  prerequisites: PrerequisiteStatus[];
+  blockedBy: string[]; // Names/IDs of unsatisfied prerequisite topics
+  status: LearningPathItemStatus;
+}
+
+export interface PersonalizedLearningPath {
+  userId: string;
+  generatedAt: Date;
+  recommendedTopics: LearningPathItem[];
+  blockedTopics: LearningPathItem[];
+  masteredTopics: LearningPathItem[];
+  summary: string;
 }

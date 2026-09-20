@@ -494,6 +494,55 @@ graph TD
 5. **Prerequisites as Relational Data**: Topics define prerequisite relationships in `topic_prerequisites` table, forming a directed acyclic graph (DAG) evaluated dynamically at runtime.
 6. **No Client-Supplied Mastery**: The client can never supply mastery percentages or claim independent success; the server derives evidence strictly from authenticated session state and historical hint/solution records.
 
+---
+
+## 14. Personalized Learning Path Engine (Phase 10)
+
+The Personalized Learning Path Engine translates a student's Knowledge Model into a tailored, prerequisite-aware sequence of recommended next topics.
+
+```mermaid
+graph TD
+    subgraph Input Domain State
+        SKM[Student Knowledge Summary\n(Mastery, Confidence, Trend, History)] --> PathEngine[Personalized Learning Path Engine\n(lib/learning/path-engine.ts)]
+        DAG[Topic Prerequisite Graph\n(topics + topic_prerequisites)] --> PathEngine
+    end
+
+    subgraph Deterministic Multi-Signal Evaluator
+        PathEngine -->|Cycle & DAG Validation| Validator[Graph Integrity Validator\n(Kahn's Topological Sort)]
+        Validator -->|Evaluate Prerequisites| BlockEngine[Prerequisite Blocker Engine]
+        BlockEngine -->|Unsatisfied Prereqs| BlockedList[Blocked / Upcoming Topics]
+        BlockEngine -->|Prereqs Satisfied| Scoring[Multi-Signal Topic Scorer]
+        
+        Scoring -->|Weakness Signal (W)| ScoreMath[Priority Formula:\nScore = W + Readiness + Trend + Confidence + Continuation]
+        Scoring -->|Trend Urgency (Declining +0.15)| ScoreMath
+        Scoring -->|Confirmed Struggle (Confidence +0.10)| ScoreMath
+        Scoring -->|Downstream Dependency (+0.10)| ScoreMath
+    end
+
+    subgraph Path Generation & Output
+        ScoreMath -->|Deterministic Sort:\nPriority DESC -> Evidence DESC -> TopicId ASC| Ranker[Top 4 Candidate Ranker]
+        Ranker --> RecommendedList[Recommended Focus Topics\nwith Structured 'Why' Bullets]
+        MasteredFilter[Mastery >= 0.65] --> MasteredList[Mastered Topics List]
+        
+        RecommendedList --> PathService[LearningPathService]
+        BlockedList --> PathService
+        MasteredList --> PathService
+        PathService -->|GET /api/learning/path| UI[PersonalizedLearningPathView UI]
+    end
+```
+
+### 14.1 Core Recommendation Rules
+1. **Prerequisite-First Invariant**: Advanced topics with unsatisfied prerequisites are strictly placed in `blockedTopics` and never recommended before their prerequisites.
+2. **Multi-Signal Priority Formula**:
+   - **Weakness Signal**: Proportional to gap below $0.65$ benchmark ($0.40 \times \text{gap}$).
+   - **Prerequisite Readiness**: $+0.25$ boost when all prerequisites are satisfied.
+   - **Recent Trend**: $+0.15$ urgency boost for `declining` trajectories; $+0.05$ for `improving`.
+   - **Evidence Confidence**: $+0.10$ boost when $\ge 3$ evidence events confirm real learning struggles.
+   - **Downstream Dependency**: $+0.10$ boost for foundational concepts that unlock multiple downstream topics.
+3. **Deterministic Tie-Breaking**: Stable sorting by `priority DESC` $\rightarrow$ `evidenceCount DESC` $\rightarrow$ `topicId ASC`.
+4. **Zero LLM Dependency**: Recommendations and explanation reasons are generated strictly from mathematical algorithms and controlled templates.
+
+
 
 
 

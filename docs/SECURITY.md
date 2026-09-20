@@ -422,5 +422,26 @@ Solution code returned by the AI provider is treated **strictly as passive textu
 - Mastery scores are calculated strictly through pure mathematical functions (`calculateTopicMasteryFromEvents()`) executed inside the application domain layer.
 - AI diagnostics provide qualitative pedagogical inputs (e.g. root causes, hints), but never directly manipulate database mastery rows.
 
+---
+
+## 14. Personalized Learning Path Engine Security (Phase 10 Baseline)
+
+### 14.1 Server-Derived Path Computation
+- The learning path endpoint (`GET /api/learning/path`) derives the student identity exclusively from verified session cookies (`getAuthenticatedContext()`).
+- Any query parameter attempting to specify a `userId` (e.g. `?userId=...`) is strictly ignored and superseded by `authContext.userId`.
+
+### 14.2 Cross-Tenant Isolation
+- The learning path is synthesized dynamically from the requesting user's private `topic_mastery` and `learning_events` records.
+- User A cannot view or trigger recommendations based on User B's learning history.
+
+### 14.3 Prerequisite Graph Integrity & Cycle Defense
+- Before running ranking calculations, `validatePrerequisiteGraph()` performs topological sort validation across all topic concepts.
+- Malformed, self-referencing, or cyclic prerequisite graphs are caught immediately and rejected with `500 INVALID_PREREQUISITE_GRAPH` or `CYCLIC_PREREQUISITE_GRAPH`, preventing infinite loops or corrupted recommendations.
+
+### 14.4 Zero Execution & Zero LLM Authority
+- The Learning Path Engine is a pure mathematical and algorithmic synthesizer.
+- No arbitrary code execution, prompt injections, or AI hallucinations can influence the candidate topic ordering or prerequisite satisfaction statuses.
+
+
 
 
