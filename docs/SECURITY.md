@@ -442,6 +442,29 @@ Solution code returned by the AI provider is treated **strictly as passive textu
 - The Learning Path Engine is a pure mathematical and algorithmic synthesizer.
 - No arbitrary code execution, prompt injections, or AI hallucinations can influence the candidate topic ordering or prerequisite satisfaction statuses.
 
+---
+
+## 15. Progress Tracking & Learning Analytics Security (Phase 11 Baseline)
+
+### 15.1 Server-Derived Identity & Anti-Spoofing
+- `GET /api/progress` derives user identity solely from cryptographically verified session cookies (`getAuthenticatedContext()`).
+- Any client query parameters or request body fields attempting to supply a `userId` (e.g. `?userId=victim-user-id`) are strictly ignored.
+- Unauthenticated requests are rejected immediately with `401 UNAUTHORIZED`.
+
+### 15.2 Cross-Tenant Isolation
+- All database queries for progress analytics (submissions, diagnoses, learning events, topic masteries) are strictly constrained to `WHERE user_id = authContext.userId`.
+- PostgreSQL Row-Level Security (RLS) policies enforce user isolation at the database engine tier.
+- User A cannot observe User B's total attempts, solve counts, hint usage, solve times, historical trajectories, or recurring misconceptions.
+
+### 15.3 Deterministic Calculations & AI Quarantine
+- All progress analytics, KPIs, success rates, attempt averages, historical timelines, and misconception rankings are computed via pure deterministic code in `lib/learning/progress-engine.ts`.
+- No LLMs are invoked for analytics computation, preventing hallucinated metrics, non-deterministic grade fluctuations, or prompt injection exploits against progress data.
+
+### 15.4 Sensitive Data Protection
+- Progress responses exclude raw source code, secrets, API tokens, internal database IDs of other tenants, and unnecessary raw system traces.
+- Misconceptions aggregate structured bug categories and concepts without exposing other users' source snippets.
+
+
 
 
 

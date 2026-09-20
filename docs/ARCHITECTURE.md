@@ -542,6 +542,56 @@ graph TD
 3. **Deterministic Tie-Breaking**: Stable sorting by `priority DESC` $\rightarrow$ `evidenceCount DESC` $\rightarrow$ `topicId ASC`.
 4. **Zero LLM Dependency**: Recommendations and explanation reasons are generated strictly from mathematical algorithms and controlled templates.
 
+---
+
+## 15. Progress Tracking & Learning Analytics Architecture (Phase 11)
+
+### 15.1 Architectural Distinction
+- **Student Knowledge Model (Phase 9)**: *"What does the system currently estimate that this student knows?"*
+- **Progress Tracking (Phase 11)**: *"How has this student's learning and performance changed over time?"*
+
+Both layers consume the same authoritative server-persisted events (`learning_events`, `submissions`, `diagnoses`, `topic_mastery`), ensuring zero duplicate mastery formulas or competing algorithms.
+
+```mermaid
+flowchart TD
+    subgraph Data Sources (PostgreSQL RLS)
+        Events[(learning_events)]
+        Subs[(submissions)]
+        Diags[(diagnoses)]
+        Masteries[(topic_mastery)]
+        Topics[(topics)]
+    end
+
+    subgraph Service & Pure Engine Boundary
+        Events & Subs & Diags & Masteries & Topics --> Service[ProgressTrackingService]
+        Service -->|Extracts userId from session cookie| Engine[Deterministic Progress Engine]
+        
+        Engine --> OverviewCalc[Overview KPI Calculation:\nAttempts, Solves, First-Attempt %, Independent %, Avg Attempts, Avg Hints, Avg Solve Time]
+        Engine --> HistoricalReconstruction[Historical Mastery Trajectory:\nStepwise mastery calculation from immutable events]
+        Engine --> MisconceptionAggregator[Misconception Aggregator:\nRanked bug patterns & categories from diagnoses]
+        Engine --> TimeWindows[Time Window Statistics:\n7-Day & 30-Day Activity and Mastery Deltas]
+    end
+
+    subgraph Presentation & API
+        OverviewCalc & HistoricalReconstruction & MisconceptionAggregator & TimeWindows --> CompositeResponse[StudentProgressAnalytics]
+        CompositeResponse --> API[GET /api/progress]
+        API --> UI[ProgressAnalyticsView UI]
+    end
+```
+
+### 15.2 Deterministic Metric Definitions
+1. **Total Attempts**: Count of verified execution submissions or learning attempt events.
+2. **Solved Count**: Count of discrete problems solved.
+3. **First-Attempt Success Rate**: `firstAttemptSolves / totalProblemsAttempted`.
+4. **Average Attempts to Solve**: `totalAttemptsOnSolved / solvedProblemsCount`.
+5. **Average Hints Used**: `totalHints / totalProblemsAttempted`.
+6. **Solution Reveal Rate**: `problemsWithSolutionReveal / totalProblemsAttempted`.
+7. **Independent Success Rate**: `independentSolves / totalSolvedProblems`.
+8. **Average Solve Duration**: `avg(solvedAt - firstAttemptAt)` for valid solve sessions ($0 \le \text{seconds} \le 86400$).
+9. **Historical Mastery Timeline**: Stepwise calculation of topic mastery at each event timestamp using Phase 9's Laplace-smoothed calculation.
+10. **Recurring Misconceptions**: Frequency-ranked aggregation of structured `bugCategory` and `underlyingConcept` occurrences across diagnoses.
+
+
 
 
 

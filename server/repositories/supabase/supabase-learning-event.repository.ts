@@ -95,4 +95,22 @@ export class SupabaseLearningEventRepository implements ILearningEventRepository
 
     return (data || []).map((row) => mapLearningEventRowToDomain(row as DatabaseLearningEventRow));
   }
+
+  async findAllByUser(userId: string): Promise<LearningEvent[]> {
+    const { data, error } = await this.supabase
+      .from("learning_events")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: true });
+
+    if (error) {
+      throw new AppError(
+        `Failed to fetch all learning events: ${error.message}`,
+        500,
+        "DATABASE_ERROR"
+      );
+    }
+
+    return (data || []).map((row) => mapLearningEventRowToDomain(row as DatabaseLearningEventRow));
+  }
 }

@@ -103,6 +103,21 @@ export class SupabaseDiagnosisRepository implements IDiagnosisRepository {
     return data ? mapDiagnosisRowToDomain(data as DatabaseDiagnosisRow) : null;
   }
 
+  async findAllByUser(userId: string, limit = 100): Promise<Diagnosis[]> {
+    const { data, error } = await this.supabase
+      .from("diagnoses")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(limit);
+
+    if (error) {
+      throw new AppError(`Failed to fetch diagnoses: ${error.message}`, 500, "DATABASE_ERROR");
+    }
+
+    return (data || []).map((row) => mapDiagnosisRowToDomain(row as DatabaseDiagnosisRow));
+  }
+
   async create(diagnosis: Omit<Diagnosis, "id" | "createdAt">): Promise<Diagnosis> {
     // Encapsulate structured diagnosis extensions in JSONB column
     const healthPayload: DatabaseDiagnosisPayload = {
