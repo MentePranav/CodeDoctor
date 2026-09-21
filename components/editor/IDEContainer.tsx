@@ -16,6 +16,7 @@ import {
   CodeHealthCard,
   TeachMeThisModal,
 } from "@/components/doctor";
+import Link from "next/link";
 import {
   Play,
   Loader2,
@@ -23,6 +24,9 @@ import {
   Stethoscope,
   Activity,
   Sparkles,
+  CheckCircle2,
+  TrendingUp,
+  ArrowRight,
 } from "lucide-react";
 
 export const IDEContainer: React.FC = () => {
@@ -462,6 +466,31 @@ export const IDEContainer: React.FC = () => {
         <div className="flex items-center gap-2 p-3 bg-amber-950/40 border border-amber-800/60 rounded-xl text-xs text-amber-300">
           <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
           <span>{errorMessage}</span>
+        </div>
+      )}
+
+      {/* Execution Completed Celebration Banner */}
+      {executionResult.status === "completed" && executionResult.exitCode === 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-emerald-950/40 border border-emerald-500/40 rounded-xl text-xs text-emerald-300 animate-fadeIn shadow-lg shadow-emerald-950/20">
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 shrink-0">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+            <div>
+              <span className="font-bold text-slate-100">Program executed cleanly (Exit Code 0).</span>
+              <p className="text-[11px] text-emerald-400/90 mt-0.5">
+                Independent fixes reinforce concept mastery in your Student Knowledge Model.
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/progress"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 text-xs font-semibold self-start sm:self-auto transition shrink-0"
+          >
+            <TrendingUp className="w-3.5 h-3.5" />
+            <span>View Progress &amp; Mastery</span>
+            <ArrowRight className="w-3 h-3" />
+          </Link>
         </div>
       )}
 

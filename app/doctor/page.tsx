@@ -1,10 +1,16 @@
+import { IDEContainer } from "@/components/editor";
+import { APP_CONFIG } from "@/config/constants";
+
+export const metadata = {
+  title: `Code IDE & Debugger — ${APP_CONFIG.name}`,
+  description:
+    "Write, compile, and run C programs with optional Socratic AI diagnostics and progressive hints.",
+};
+
 export default function DoctorWorkbenchPage() {
   return (
-    <div className="p-8 max-w-5xl mx-auto">
-      <h1 className="text-2xl font-bold text-slate-100 mb-2">CodeDoctor Workbench</h1>
-      <p className="text-slate-400 text-sm">
-        AI Diagnosis, progressive hints, and code health reports will be hosted here.
-      </p>
-    </div>
+    <main className="flex-1 flex flex-col items-center justify-start p-3 sm:p-6 max-w-7xl mx-auto w-full">
+      <IDEContainer />
+    </main>
   );
 }
