@@ -27,6 +27,8 @@ const STATUS_BADGE_STYLES: Record<SecurityControlStatus, { bg: string; text: str
 
 const VERIFICATION_LEVEL_STYLES: Record<VerificationLevel, { bg: string; text: string }> = {
   LIVE_VERIFIED: { bg: "bg-emerald-950/60", text: "text-emerald-300" },
+  TEST_VERIFIED: { bg: "bg-teal-950/60", text: "text-teal-300" },
+  APPLICATION_VERIFIED: { bg: "bg-sky-950/60", text: "text-sky-300" },
   CONFIG_VERIFIED: { bg: "bg-blue-950/60", text: "text-blue-300" },
   STATICALLY_VERIFIED: { bg: "bg-cyan-950/60", text: "text-cyan-300" },
   IMPLEMENTED: { bg: "bg-purple-950/60", text: "text-purple-300" },

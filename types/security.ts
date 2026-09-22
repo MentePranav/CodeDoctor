@@ -51,6 +51,8 @@ export type VerificationLevel =
   | "IMPLEMENTED"
   | "STATICALLY_VERIFIED"
   | "CONFIG_VERIFIED"
+  | "TEST_VERIFIED"
+  | "APPLICATION_VERIFIED"
   | "LIVE_VERIFIED"
   | "NOT_VERIFIED"
   | "BLOCKED";
