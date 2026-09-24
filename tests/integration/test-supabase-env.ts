@@ -11,18 +11,11 @@ export interface TestSupabaseConfig {
  * via environment variables.
  */
 export function getTestSupabaseConfig(): TestSupabaseConfig | null {
-  const url =
-    process.env.TEST_SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    process.env.SUPABASE_URL;
-
-  const anonKey =
-    process.env.TEST_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  const serviceRoleKey =
-    process.env.TEST_SUPABASE_SERVICE_ROLE_KEY ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY;
+  // STRICT SAFETY RULE: Only use dedicated TEST_SUPABASE_* variables.
+  // Never fall back to production NEXT_PUBLIC_SUPABASE_URL or DATABASE_URL.
+  const url = process.env.TEST_SUPABASE_URL;
+  const anonKey = process.env.TEST_SUPABASE_ANON_KEY;
+  const serviceRoleKey = process.env.TEST_SUPABASE_SERVICE_ROLE_KEY;
 
   if (!url || !anonKey || !serviceRoleKey) {
     return null;
