@@ -1,3 +1,6 @@
+**still working on the project. you can contribute if you'd like to
+
+
 # CodeDoctor — Online Compiler & Socratic AI Tutor
 
 > **"An AI that doesn't just fix your code. It diagnoses why you're stuck and teaches you how to fix it yourself."**
