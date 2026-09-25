@@ -106,7 +106,9 @@ export interface SecurityCenterState {
     platform: string;
     isDockerAvailable: boolean;
     isRemoteSupabaseConfigured: boolean;
+    isDemoMode?: boolean;
   };
+
   limitations: EnvironmentLimitation[];
   controls: SecurityControlItem[];
   summary: SecurityCenterSummary;

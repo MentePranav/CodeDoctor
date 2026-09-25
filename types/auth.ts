@@ -5,7 +5,8 @@
  * Passwords are NEVER stored, processed, or represented within application domain models.
  */
 
-export type AuthProvider = "google" | "email" | "phone" | "anonymous";
+export type AuthProvider = "google" | "email" | "phone" | "anonymous" | "demo";
+
 
 export type UserRole = "student" | "educator" | "admin";
 

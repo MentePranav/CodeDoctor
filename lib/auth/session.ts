@@ -2,6 +2,7 @@ import type { AuthenticatedContext, AuthProvider, UserRole } from "@/types/auth"
 import { UnauthorizedError } from "@/server/errors";
 import { createSupabaseServerClient } from "./supabase-server";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isDemoMode, DEMO_STUDENT_CONTEXT } from "@/config/demo";
 
 export interface IAuthService {
   /**
@@ -44,27 +45,33 @@ export async function getAuthenticatedContext(
       error,
     } = await supabase.auth.getUser();
 
-    if (error || !user) {
-      return null;
+    if (user && !error) {
+      const role = (user.app_metadata?.role as UserRole) || "student";
+      const provider =
+        (user.app_metadata?.provider as AuthProvider) ||
+        (user.identities?.[0]?.provider as AuthProvider) ||
+        "email";
+
+      return {
+        userId: user.id,
+        email: user.email ?? null,
+        displayName: (user.user_metadata?.full_name as string) ?? null,
+        role,
+        provider,
+      };
     }
-
-    const role = (user.app_metadata?.role as UserRole) || "student";
-    const provider =
-      (user.app_metadata?.provider as AuthProvider) ||
-      (user.identities?.[0]?.provider as AuthProvider) ||
-      "email";
-
-    return {
-      userId: user.id,
-      email: user.email ?? null,
-      displayName: (user.user_metadata?.full_name as string) ?? null,
-      role,
-      provider,
-    };
   } catch {
-    return null;
+    // Supabase unavailable or session check failed
   }
+
+  // Local Demo Mode fallback (Strictly development-only, deterministic demo user)
+  if (isDemoMode()) {
+    return DEMO_STUDENT_CONTEXT;
+  }
+
+  return null;
 }
+
 
 /**
  * Asserts that the current request possesses a valid, verified authenticated session.

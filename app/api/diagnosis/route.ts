@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/auth/supabase-server";
-import {
-  SupabaseSubmissionRepository,
-  SupabaseDiagnosisRepository,
-} from "@/server/repositories/supabase";
+import { getRepositories } from "@/server/repositories";
 import { DoctorService } from "@/server/services";
 import { UnauthorizedError, sanitizeError } from "@/server/errors";
 import { diagnoseRequestSchema } from "@/lib/validation";
@@ -40,10 +36,9 @@ export async function POST(request: Request) {
     const { submissionId } = diagnoseRequestSchema.parse(body);
 
     // 4. Instantiate server repositories and doctor service
-    const supabase = await createSupabaseServerClient();
-    const submissionRepo = new SupabaseSubmissionRepository(supabase);
-    const diagnosisRepo = new SupabaseDiagnosisRepository(supabase);
+    const { submissionRepo, diagnosisRepo } = await getRepositories();
     const doctorService = new DoctorService(diagnosisRepo, submissionRepo);
+
 
     // 5. Run diagnosis workflow
     const diagnosis = await doctorService.getDiagnosisForSubmission(authContext, submissionId);

@@ -1,11 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/auth/supabase-server";
-import {
-  SupabaseMasteryRepository,
-  SupabaseLearningEventRepository,
-  SupabaseTopicRepository,
-} from "@/server/repositories/supabase";
+import { getRepositories } from "@/server/repositories";
 import { StudentKnowledgeService, LearningPathService } from "@/server/services";
 import { UnauthorizedError, sanitizeError } from "@/server/errors";
 
@@ -22,10 +17,7 @@ export async function GET() {
     }
 
     // 2. Instantiate server repositories and services
-    const supabase = await createSupabaseServerClient();
-    const masteryRepo = new SupabaseMasteryRepository(supabase);
-    const learningEventRepo = new SupabaseLearningEventRepository(supabase);
-    const topicRepo = new SupabaseTopicRepository(supabase);
+    const { masteryRepo, learningEventRepo, topicRepo } = await getRepositories();
 
     const knowledgeService = new StudentKnowledgeService(
       masteryRepo,
@@ -34,6 +26,7 @@ export async function GET() {
     );
 
     const pathService = new LearningPathService(knowledgeService, topicRepo);
+
 
     // 3. Compute personalized learning path strictly for authenticated user
     const learningPath = await pathService.getPersonalizedPath(authContext);

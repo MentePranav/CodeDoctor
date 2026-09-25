@@ -16,6 +16,8 @@ import type {
   SecurityCenterState,
   SecurityCenterSummary,
 } from "@/types/security";
+import { isDemoMode } from "@/config/demo";
+
 
 /**
  * Returns the exhaustive list of registered CodeDoctor security controls.
@@ -297,7 +299,9 @@ export function getSecurityCenterState(): SecurityCenterState {
       platform: typeof process !== "undefined" ? process.platform : "unknown",
       isDockerAvailable,
       isRemoteSupabaseConfigured,
+      isDemoMode: isDemoMode(),
     },
+
     limitations,
     controls,
     summary,

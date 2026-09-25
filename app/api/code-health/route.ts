@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/auth/supabase-server";
-import {
-  SupabaseSubmissionRepository,
-  SupabaseDiagnosisRepository,
-} from "@/server/repositories/supabase";
+import { getRepositories } from "@/server/repositories";
 import { CodeHealthService } from "@/server/services";
 import { createCodeHealthProvider } from "@/lib/ai";
 import { UnauthorizedError, sanitizeError } from "@/server/errors";
@@ -43,15 +39,14 @@ export async function POST(request: Request) {
     const { submissionId } = codeHealthRequestSchema.parse(body);
 
     // 4. Instantiate server repositories, AI provider, and CodeHealthService
-    const supabase = await createSupabaseServerClient();
-    const submissionRepo = new SupabaseSubmissionRepository(supabase);
-    const diagnosisRepo = new SupabaseDiagnosisRepository(supabase);
+    const { submissionRepo, diagnosisRepo } = await getRepositories();
     const codeHealthProvider = createCodeHealthProvider();
     const codeHealthService = new CodeHealthService(
       submissionRepo,
       diagnosisRepo,
       codeHealthProvider
     );
+
 
     // 5. Run Code Health Report generation workflow
     const report = await codeHealthService.generateReport(

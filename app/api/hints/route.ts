@@ -1,11 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/auth/supabase-server";
-import {
-  SupabaseSubmissionRepository,
-  SupabaseDiagnosisRepository,
-  SupabaseHintRepository,
-} from "@/server/repositories/supabase";
+import { getRepositories } from "@/server/repositories";
 import { HintService } from "@/server/services";
 import { createHintProvider } from "@/lib/ai";
 import { UnauthorizedError, sanitizeError } from "@/server/errors";
@@ -32,10 +27,7 @@ export async function GET(request: Request) {
       diagnosisId: diagnosisIdParam,
     });
 
-    const supabase = await createSupabaseServerClient();
-    const hintRepo = new SupabaseHintRepository(supabase);
-    const diagnosisRepo = new SupabaseDiagnosisRepository(supabase);
-    const submissionRepo = new SupabaseSubmissionRepository(supabase);
+    const { hintRepo, diagnosisRepo, submissionRepo } = await getRepositories();
     const hintProvider = createHintProvider();
 
     const hintService = new HintService(
@@ -82,10 +74,7 @@ export async function POST(request: Request) {
 
     const { diagnosisId, level } = requestHintRequestSchema.parse(body);
 
-    const supabase = await createSupabaseServerClient();
-    const hintRepo = new SupabaseHintRepository(supabase);
-    const diagnosisRepo = new SupabaseDiagnosisRepository(supabase);
-    const submissionRepo = new SupabaseSubmissionRepository(supabase);
+    const { hintRepo, diagnosisRepo, submissionRepo } = await getRepositories();
     const hintProvider = createHintProvider();
 
     const hintService = new HintService(
@@ -94,6 +83,7 @@ export async function POST(request: Request) {
       submissionRepo,
       hintProvider
     );
+
 
     const hint = await hintService.requestHint(authContext, diagnosisId, level);
 

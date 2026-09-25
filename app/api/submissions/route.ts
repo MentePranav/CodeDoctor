@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/auth/supabase-server";
-import { SupabaseSubmissionRepository } from "@/server/repositories/supabase";
+import { getRepositories } from "@/server/repositories";
 import { SubmissionService } from "@/server/services";
 import { AppError } from "@/server/errors";
+
 
 export async function GET(request: Request) {
   try {
@@ -23,9 +23,9 @@ export async function GET(request: Request) {
     const limit = Math.min(Number(searchParams.get("limit")) || 20, 100);
     const offset = Math.max(Number(searchParams.get("offset")) || 0, 0);
 
-    const supabase = await createSupabaseServerClient();
-    const submissionRepo = new SupabaseSubmissionRepository(supabase);
+    const { submissionRepo } = await getRepositories();
     const submissionService = new SubmissionService(submissionRepo);
+
 
     const submissions = await submissionService.listUserSubmissions(authContext, limit, offset);
 

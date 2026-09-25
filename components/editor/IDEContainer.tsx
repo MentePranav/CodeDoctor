@@ -17,6 +17,7 @@ import {
   TeachMeThisModal,
 } from "@/components/doctor";
 import Link from "next/link";
+import { DEMO_CODE_SAMPLES } from "@/config/demo";
 import {
   Play,
   Loader2,
@@ -27,7 +28,9 @@ import {
   CheckCircle2,
   TrendingUp,
   ArrowRight,
+  BookOpen,
 } from "lucide-react";
+
 
 export const IDEContainer: React.FC = () => {
   const [language, setLanguage] = useState<SupportedLanguage>("c");
@@ -557,6 +560,48 @@ export const IDEContainer: React.FC = () => {
 
       {/* Main Workspace Layout */}
       <div className="flex flex-col gap-4">
+        {/* Quick Demo Code Presets for C */}
+        {language === "c" && (
+          <div className="flex flex-wrap items-center gap-2 p-2.5 bg-slate-900/60 border border-slate-800/80 rounded-xl text-xs">
+            <span className="flex items-center gap-1.5 text-[11px] font-semibold text-cyan-400 px-1">
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>Demo Presets:</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setSourceCode(DEMO_CODE_SAMPLES.BROKEN_SCANF)}
+              disabled={isBusy}
+              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 text-[11px] transition cursor-pointer"
+            >
+              Broken scanf (Demo)
+            </button>
+            <button
+              type="button"
+              onClick={() => setSourceCode(DEMO_CODE_SAMPLES.FIXED_SCANF)}
+              disabled={isBusy}
+              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 text-[11px] transition cursor-pointer"
+            >
+              Fixed scanf (Demo)
+            </button>
+            <button
+              type="button"
+              onClick={() => setSourceCode(DEMO_CODE_SAMPLES.SYNTAX_ERROR)}
+              disabled={isBusy}
+              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 text-[11px] transition cursor-pointer"
+            >
+              Syntax Error (Demo)
+            </button>
+            <button
+              type="button"
+              onClick={() => setSourceCode(DEMO_CODE_SAMPLES.INFINITE_LOOP)}
+              disabled={isBusy}
+              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 text-[11px] transition cursor-pointer"
+            >
+              Timeout Loop (Demo)
+            </button>
+          </div>
+        )}
+
         {/* Code Editor */}
         <CodeEditor
           value={sourceCode}
@@ -568,6 +613,7 @@ export const IDEContainer: React.FC = () => {
           codeDoctorEnabled={codeDoctorEnabled}
           onTeachMeThis={handleTeachMeThis}
         />
+
 
         {/* Input / Output Console */}
         <IOConsole

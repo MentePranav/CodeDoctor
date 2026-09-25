@@ -1,11 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/auth/supabase-server";
-import {
-  SupabaseMasteryRepository,
-  SupabaseLearningEventRepository,
-  SupabaseTopicRepository,
-} from "@/server/repositories/supabase";
+import { getRepositories } from "@/server/repositories";
 import { StudentKnowledgeService } from "@/server/services";
 import { UnauthorizedError, sanitizeError } from "@/server/errors";
 
@@ -25,17 +20,15 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const topicId = url.searchParams.get("topicId");
 
-    // 3. Instantiate Supabase repositories and service
-    const supabase = await createSupabaseServerClient();
-    const masteryRepo = new SupabaseMasteryRepository(supabase);
-    const learningEventRepo = new SupabaseLearningEventRepository(supabase);
-    const topicRepo = new SupabaseTopicRepository(supabase);
+    // 3. Instantiate repositories and service
+    const { masteryRepo, learningEventRepo, topicRepo } = await getRepositories();
 
     const knowledgeService = new StudentKnowledgeService(
       masteryRepo,
       learningEventRepo,
       topicRepo
     );
+
 
     // 4. Return single topic breakdown or full student knowledge model
     if (topicId) {

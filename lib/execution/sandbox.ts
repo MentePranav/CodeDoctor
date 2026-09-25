@@ -71,11 +71,23 @@ export class PlaceholderExecutionBackend implements IExecutionBackend {
   }
 }
 
-export { DockerSandboxExecutionBackend, UnavailableSandboxBackend, checkDockerAvailability };
+import { isDemoMode } from "@/config/demo";
+import { DemoExecutionBackend } from "./demo-backend";
+
+export { DockerSandboxExecutionBackend, UnavailableSandboxBackend, checkDockerAvailability, DemoExecutionBackend };
 
 /**
  * Default factory retrieving the appropriate execution backend.
+ *
+ * In local Demo Mode (development only), returns DemoExecutionBackend with
+ * deterministic simulated results.
+ * In production/normal mode, returns DockerSandboxExecutionBackend (fails closed
+ * if Docker container runtime is not available).
  */
 export function getExecutionBackend(): IExecutionBackend {
+  if (isDemoMode()) {
+    return new DemoExecutionBackend();
+  }
   return new DockerSandboxExecutionBackend();
 }
+

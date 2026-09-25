@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/auth/supabase-server";
-import { SupabaseSubmissionRepository } from "@/server/repositories/supabase";
+import { getRepositories } from "@/server/repositories";
 import { ExecutionService } from "@/server/services";
 import { UnauthorizedError, sanitizeError } from "@/server/errors";
 import { createSubmissionSchema } from "@/lib/validation";
@@ -37,9 +36,9 @@ export async function POST(request: Request) {
     const validatedInput = createSubmissionSchema.parse(body);
 
     // 4. Instantiate server repository and execution service
-    const supabase = await createSupabaseServerClient();
-    const submissionRepo = new SupabaseSubmissionRepository(supabase);
+    const { submissionRepo } = await getRepositories();
     const executionService = new ExecutionService(submissionRepo);
+
 
     // 5. Run execution pipeline
     const result = await executionService.runCode(authContext, validatedInput);

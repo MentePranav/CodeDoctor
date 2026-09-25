@@ -1,13 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedContext } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/auth/supabase-server";
-import {
-  SupabaseMasteryRepository,
-  SupabaseLearningEventRepository,
-  SupabaseTopicRepository,
-  SupabaseHintRepository,
-  SupabaseSubmissionRepository,
-} from "@/server/repositories/supabase";
+import { getRepositories } from "@/server/repositories";
 import { StudentKnowledgeService } from "@/server/services";
 import { AppError, UnauthorizedError, sanitizeError } from "@/server/errors";
 import { recordLearningEventSchema } from "@/lib/validation";
@@ -59,13 +52,14 @@ export async function POST(request: Request) {
     // 4. Validate schema
     const validatedInput = recordLearningEventSchema.parse(body);
 
-    // 5. Instantiate Supabase repositories and service
-    const supabase = await createSupabaseServerClient();
-    const masteryRepo = new SupabaseMasteryRepository(supabase);
-    const learningEventRepo = new SupabaseLearningEventRepository(supabase);
-    const topicRepo = new SupabaseTopicRepository(supabase);
-    const hintRepo = new SupabaseHintRepository(supabase);
-    const submissionRepo = new SupabaseSubmissionRepository(supabase);
+    // 5. Instantiate repositories and service
+    const {
+      masteryRepo,
+      learningEventRepo,
+      topicRepo,
+      hintRepo,
+      submissionRepo,
+    } = await getRepositories();
 
     const knowledgeService = new StudentKnowledgeService(
       masteryRepo,
@@ -74,6 +68,7 @@ export async function POST(request: Request) {
       hintRepo,
       submissionRepo
     );
+
 
     // 6. Record learning event and deterministically recalculate mastery
     const updatedMastery = await knowledgeService.recordLearningEvent(

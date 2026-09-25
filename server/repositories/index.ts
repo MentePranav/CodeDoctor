@@ -6,3 +6,6 @@ export * from "./mastery.repository";
 export * from "./topic.repository";
 export * from "./learning-event.repository";
 export * from "./supabase/supabase-hint.repository";
+export * from "./demo";
+export * from "./factory";
+
