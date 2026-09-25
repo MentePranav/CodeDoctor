@@ -16,9 +16,14 @@ export const envSchema = z.object({
   NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
   AI_API_KEY: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
   AI_MODEL_NAME: z.string().default("gemini-2.5-flash"),
+  REMOTE_EXECUTION_SERVICE_URL: z.string().url().optional(),
+  REMOTE_EXECUTION_SERVICE_SECRET: z.string().optional(),
   EXECUTION_RUNNER_URL: z.string().url().optional(),
   EXECUTION_RUNNER_AUTH_TOKEN: z.string().optional(),
+  CODEDOCTOR_DEMO_MODE: z.string().optional(),
+  NEXT_PUBLIC_CODEDOCTOR_DEMO_MODE: z.string().optional(),
   RATE_LIMIT_MAX_REQUESTS_PER_MINUTE: z
     .string()
     .transform((val) => parseInt(val, 10))

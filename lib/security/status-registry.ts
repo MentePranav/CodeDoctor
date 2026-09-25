@@ -141,6 +141,17 @@ export function getRegisteredSecurityControls(): SecurityControlItem[] {
       notes: "Blocked: Development environment is Windows without Docker daemon / WSL container runtime.",
       lastChecked: timestamp,
     },
+    {
+      id: "sec-exec-remote-service-auth",
+      category: "execution_sandbox",
+      name: "Remote Execution Service-to-Service Authentication",
+      status: "CONFIGURED",
+      verificationLevel: "TEST_VERIFIED",
+      description: "Server-to-server authenticated communication with remote execution service using server-only Bearer token secrets.",
+      notes: "Verified via RemoteExecutionBackend unit and contract tests. Secret is never client-exposed.",
+      lastChecked: timestamp,
+    },
+
 
     // --- API Security ---
     {

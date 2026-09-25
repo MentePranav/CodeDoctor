@@ -73,21 +73,41 @@ export class PlaceholderExecutionBackend implements IExecutionBackend {
 
 import { isDemoMode } from "@/config/demo";
 import { DemoExecutionBackend } from "./demo-backend";
+import { RemoteExecutionBackend } from "./remote-backend";
 
-export { DockerSandboxExecutionBackend, UnavailableSandboxBackend, checkDockerAvailability, DemoExecutionBackend };
+export {
+  DockerSandboxExecutionBackend,
+  UnavailableSandboxBackend,
+  checkDockerAvailability,
+  DemoExecutionBackend,
+  RemoteExecutionBackend,
+};
 
 /**
  * Default factory retrieving the appropriate execution backend.
  *
- * In local Demo Mode (development only), returns DemoExecutionBackend with
- * deterministic simulated results.
- * In production/normal mode, returns DockerSandboxExecutionBackend (fails closed
- * if Docker container runtime is not available).
+ * 1. In local Demo Mode (development only): returns DemoExecutionBackend with
+ *    deterministic simulated results.
+ * 2. In Cloud/Remote mode (when REMOTE_EXECUTION_SERVICE_URL is configured):
+ *    returns RemoteExecutionBackend which communicates securely over HTTPS.
+ * 3. In local Docker mode (when container runtime is available):
+ *    returns DockerSandboxExecutionBackend.
+ * 4. Otherwise: safely fails closed without host execution.
  */
 export function getExecutionBackend(): IExecutionBackend {
   if (isDemoMode()) {
     return new DemoExecutionBackend();
   }
+
+  const remoteUrl =
+    process.env.REMOTE_EXECUTION_SERVICE_URL ||
+    process.env.EXECUTION_RUNNER_URL;
+
+  if (remoteUrl && !remoteUrl.includes("placeholder") && remoteUrl.startsWith("http")) {
+    return new RemoteExecutionBackend();
+  }
+
   return new DockerSandboxExecutionBackend();
 }
+
 
