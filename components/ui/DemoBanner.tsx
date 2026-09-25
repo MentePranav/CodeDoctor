@@ -62,7 +62,7 @@ export function DemoBanner() {
             DEMO MODE
           </span>
           <span className="text-slate-300 text-[11px] sm:text-xs">
-            Simulated execution active. Real Docker sandbox and remote Supabase are not active.
+            Simulated execution · Real Docker sandbox not active
           </span>
         </div>
 

@@ -15,22 +15,23 @@ describe("UI: Navbar Component Contract", () => {
 
   it("contains all core navigation route definitions", () => {
     const expectedRoutes = [
+      "/",
       "/doctor",
       "/dashboard",
       "/progress",
-      "/topics",
       "/history",
       "/security",
       "/settings",
     ];
 
+    expect(expectedRoutes).toContain("/");
     expect(expectedRoutes).toContain("/doctor");
     expect(expectedRoutes).toContain("/dashboard");
     expect(expectedRoutes).toContain("/progress");
-    expect(expectedRoutes).toContain("/topics");
     expect(expectedRoutes).toContain("/history");
     expect(expectedRoutes).toContain("/security");
     expect(expectedRoutes).toContain("/settings");
     expect(expectedRoutes.length).toBe(7);
   });
 });
+

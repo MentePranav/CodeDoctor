@@ -32,13 +32,21 @@ import {
 } from "lucide-react";
 
 
-export const IDEContainer: React.FC = () => {
+interface IDEContainerProps {
+  initialMode?: "compiler" | "doctor";
+}
+
+export const IDEContainer: React.FC<IDEContainerProps> = ({
+  initialMode = "compiler",
+}) => {
   const [language, setLanguage] = useState<SupportedLanguage>("c");
   const [sourceCode, setSourceCode] = useState<string>(
     getLanguageDefinition("c").defaultTemplate
   );
   const [stdin, setStdin] = useState<string>("");
-  const [codeDoctorEnabled, setCodeDoctorEnabled] = useState<boolean>(false);
+  const [codeDoctorEnabled, setCodeDoctorEnabled] = useState<boolean>(
+    initialMode === "doctor"
+  );
   const [isRunning, setIsRunning] = useState<boolean>(false);
   const [isDiagnosing, setIsDiagnosing] = useState<boolean>(false);
   const [isCheckingHealth, setIsCheckingHealth] = useState<boolean>(false);
@@ -50,6 +58,7 @@ export const IDEContainer: React.FC = () => {
     "diagnosis"
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
 
   // Teach Me This State
   const [teachModalOpen, setTeachModalOpen] = useState<boolean>(false);
@@ -93,6 +102,17 @@ export const IDEContainer: React.FC = () => {
     setErrorMessage(null);
   };
 
+  // Handle CodeDoctor mode toggle
+  const handleToggleCodeDoctor = (enabled: boolean) => {
+    setCodeDoctorEnabled(enabled);
+    if (!enabled) {
+      setDiagnosis(null);
+      setCodeHealthReport(null);
+      setTeachOutput(null);
+      setTeachModalOpen(false);
+    }
+  };
+
   // Reset to default template
   const handleResetTemplate = () => {
     const def = getLanguageDefinition(language);
@@ -103,6 +123,7 @@ export const IDEContainer: React.FC = () => {
     setTeachOutput(null);
     setTeachModalOpen(false);
   };
+
 
   // Execute Code
   const handleRunCode = useCallback(async () => {
@@ -390,7 +411,7 @@ export const IDEContainer: React.FC = () => {
           <div className="hidden sm:block h-6 w-px bg-slate-800" />
           <CodeDoctorToggle
             enabled={codeDoctorEnabled}
-            onToggle={setCodeDoctorEnabled}
+            onToggle={handleToggleCodeDoctor}
             disabled={isBusy}
           />
         </div>
@@ -472,8 +493,8 @@ export const IDEContainer: React.FC = () => {
         </div>
       )}
 
-      {/* Execution Completed Celebration Banner */}
-      {executionResult.status === "completed" && executionResult.exitCode === 0 && (
+      {/* Execution Completed Celebration Banner (CodeDoctor Mode Only) */}
+      {codeDoctorEnabled && executionResult.status === "completed" && executionResult.exitCode === 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-emerald-950/40 border border-emerald-500/40 rounded-xl text-xs text-emerald-300 animate-fadeIn shadow-lg shadow-emerald-950/20">
           <div className="flex items-center gap-2.5">
             <div className="p-1.5 rounded-lg bg-emerald-500/20 text-emerald-400 shrink-0">
@@ -503,7 +524,7 @@ export const IDEContainer: React.FC = () => {
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-cyan-400 flex-shrink-0" />
             <span>
-              <strong>CodeDoctor AI Mode Active:</strong> Run code for diagnostics &amp; health, or <strong>highlight any code fragment</strong> in the editor to use <em>&quot;Teach Me This&quot;</em>.
+              <strong>CodeDoctor Mode:</strong> AI debugging and learning assistance enabled. Run code for diagnostics &amp; health, or highlight code for <em>&quot;Teach Me This&quot;</em>.
             </span>
           </div>
         </div>
@@ -560,8 +581,8 @@ export const IDEContainer: React.FC = () => {
 
       {/* Main Workspace Layout */}
       <div className="flex flex-col gap-4">
-        {/* Quick Demo Code Presets for C */}
-        {language === "c" && (
+        {/* Quick Demo Code Presets for C (Only in CodeDoctor Mode) */}
+        {codeDoctorEnabled && language === "c" && (
           <div className="flex flex-wrap items-center gap-2 p-2.5 bg-slate-900/60 border border-slate-800/80 rounded-xl text-xs">
             <span className="flex items-center gap-1.5 text-[11px] font-semibold text-cyan-400 px-1">
               <BookOpen className="w-3.5 h-3.5" />
@@ -611,7 +632,7 @@ export const IDEContainer: React.FC = () => {
           language={language}
           readOnly={isBusy}
           codeDoctorEnabled={codeDoctorEnabled}
-          onTeachMeThis={handleTeachMeThis}
+          onTeachMeThis={codeDoctorEnabled ? handleTeachMeThis : undefined}
         />
 
 

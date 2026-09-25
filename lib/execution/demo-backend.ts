@@ -88,14 +88,17 @@ export class DemoExecutionBackend implements IExecutionBackend {
     // -------------------------------------------------------------
     if (
       (code.includes("scanf") && code.includes("&")) ||
+      code.includes("Hello, World!") ||
       code.includes("Hello, CodeDoctor!") ||
       code.includes("printf(\"hello") ||
       code.includes("printf(\"Hello")
     ) {
       const numInput = stdin.trim() || "42";
-      let stdout = "Hello, CodeDoctor!\n";
+      let stdout = "Hello, World!\n";
       if (code.includes("scanf") && code.includes("&")) {
         stdout = `Received: ${numInput}\n`;
+      } else if (code.includes("Hello, CodeDoctor!")) {
+        stdout = "Hello, CodeDoctor!\n";
       }
       return {
         status: "completed",
@@ -106,6 +109,7 @@ export class DemoExecutionBackend implements IExecutionBackend {
         memoryKb: 512,
       };
     }
+
 
 
     // -------------------------------------------------------------

@@ -20,11 +20,12 @@ export const LANGUAGE_REGISTRY: Record<SupportedLanguage, LanguageDefinition> = 
     status: "supported",
     defaultTemplate: `#include <stdio.h>
 
-int main(void) {
-    printf("Hello, CodeDoctor!\\n");
+int main() {
+    printf("Hello, World!\\n");
     return 0;
 }
 `,
+
     compiler: "GCC / Clang",
     description: "C standard language support (Primary Phase 4 language)",
   },

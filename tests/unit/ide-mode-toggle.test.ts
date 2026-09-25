@@ -6,10 +6,17 @@ import { getEventEvidenceWeight } from "@/lib/learning/model";
 import type { LearningEvent } from "@/types/learning";
 
 describe("UI: IDE Mode Toggle & Dual Experience Contracts", () => {
-  it("renders a valid React element for IDEContainer", () => {
-    const element = React.createElement(IDEContainer, {});
+  it("renders a valid React element for IDEContainer with compiler mode by default", () => {
+    const element = React.createElement(IDEContainer, { initialMode: "compiler" });
     expect(React.isValidElement(element)).toBe(true);
   });
+
+  it("renders a valid React element for IDEContainer in CodeDoctor mode", () => {
+    const element = React.createElement(IDEContainer, { initialMode: "doctor" });
+    expect(React.isValidElement(element)).toBe(true);
+  });
+
+
 
   describe("Pedagogical Isolation Contract", () => {
     it("assigns full weight (+1.0) to INDEPENDENT_SUCCESS", () => {

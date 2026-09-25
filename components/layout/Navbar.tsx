@@ -7,7 +7,6 @@ import {
   Code2,
   LayoutDashboard,
   TrendingUp,
-  BookOpen,
   History,
   ShieldCheck,
   Settings,
@@ -57,18 +56,18 @@ export function Navbar() {
   }, [pathname]);
 
   const navLinks = [
-    { href: "/doctor", label: "Code IDE", icon: Code2 },
+    { href: "/", label: "Compiler", icon: Code2 },
+    { href: "/doctor", label: "CodeDoctor", icon: Sparkles },
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/progress", label: "Progress", icon: TrendingUp },
-    { href: "/topics", label: "Topics", icon: BookOpen },
     { href: "/history", label: "History", icon: History },
     { href: "/security", label: "Security", icon: ShieldCheck },
     { href: "/settings", label: "Settings", icon: Settings },
   ];
 
   const isActive = (href: string) => {
-    if (href === "/doctor" && (pathname === "/doctor" || pathname === "/")) {
-      return pathname === "/doctor";
+    if (href === "/") {
+      return pathname === "/";
     }
     return pathname.startsWith(href);
   };
@@ -90,7 +89,7 @@ export function Navbar() {
                 </span>
               </span>
               <span className="text-[10px] text-slate-400 hidden sm:inline">
-                AI Debugger & Learning Tutor
+                Online Compiler &amp; AI Tutor
               </span>
             </div>
           </Link>
@@ -158,7 +157,7 @@ export function Navbar() {
                 href="/doctor"
                 className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-slate-950 font-bold text-xs shadow-md shadow-cyan-950/50 transition"
               >
-                Launch IDE
+                Launch CodeDoctor
               </Link>
             </div>
           )}
