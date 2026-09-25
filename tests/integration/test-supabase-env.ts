@@ -1,4 +1,26 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import fs from "fs";
+import path from "path";
+
+// Ensure .env.local is loaded during test execution even when NODE_ENV === 'test'
+if (!process.env.TEST_SUPABASE_URL) {
+  const envLocalPath = path.resolve(process.cwd(), ".env.local");
+  if (fs.existsSync(envLocalPath)) {
+    const content = fs.readFileSync(envLocalPath, "utf8");
+    for (const line of content.split("\n")) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const eq = trimmed.indexOf("=");
+      if (eq !== -1) {
+        const k = trimmed.substring(0, eq).trim();
+        const v = trimmed.substring(eq + 1).trim();
+        if (!process.env[k] && v) {
+          process.env[k] = v;
+        }
+      }
+    }
+  }
+}
 
 export interface TestSupabaseConfig {
   url: string;

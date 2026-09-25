@@ -91,7 +91,7 @@ describe.skipIf(!isConfigured)(
           user_id: userIdA,
           bug_category: "syntax_error",
           severity: "critical",
-          rootCause: "Syntax error in A",
+          root_cause: "Syntax error in A",
           concept: "syntax",
           explanation: "Explanation A",
           confidence: 0.95,
@@ -110,9 +110,9 @@ describe.skipIf(!isConfigured)(
         .insert({
           submission_id: submissionBId,
           user_id: userIdB,
-          bug_category: "runtime_error",
+          bug_category: "logic_flaw",
           severity: "critical",
-          rootCause: "Runtime error in B",
+          root_cause: "Logic flaw in B",
           concept: "runtime",
           explanation: "Explanation B",
           confidence: 0.9,
@@ -132,7 +132,7 @@ describe.skipIf(!isConfigured)(
           diagnosis_id: diagnosisAId,
           user_id: userIdA,
           hint_level: 1,
-          content: "Hint 1 for A",
+          hint_text: "Hint 1 for A",
         })
         .select("id")
         .single();
@@ -149,7 +149,7 @@ describe.skipIf(!isConfigured)(
           diagnosis_id: diagnosisBId,
           user_id: userIdB,
           hint_level: 1,
-          content: "Hint 1 for B",
+          hint_text: "Hint 1 for B",
         })
         .select("id")
         .single();

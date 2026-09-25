@@ -113,7 +113,7 @@ describe.skipIf(!isConfigured)(
         diagnosis_id: diagnosisAId,
         user_id: userIdB,
         hint_level: 1,
-        content: "Malicious hint injected into User A diagnosis",
+        hint_text: "Malicious hint injected into User A diagnosis",
       }).select();
 
       // PostgreSQL must reject via composite FK (fk_hints_diagnosis_same_owner)
